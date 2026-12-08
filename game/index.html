@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#05070f">
+<link rel="icon" href="data:,">
+<title>DEFENDING UTOPIA — 3-Stage Transforming Mecha Campaign</title>
+<style>
+  :root {
+    --bg: #05070f;
+    --panel: rgba(11, 16, 32, 0.96);
+    --border: #334066;
+    --gold: #eab538;
+    --cyan: #38f2ff;
+    --green: #34d399;
+    --red: #ef4444;
+    --text: #eef2fa;
+    --muted: #9aa8c7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  .topbar {
+    height: 38px; flex: 0 0 38px; padding: 0 12px;
+    background: linear-gradient(90deg, #190a15, #0b1022);
+    border-bottom: 1px solid #2b3556;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .top-left { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .home-link {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: 6px; text-decoration: none;
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+    background: rgba(234, 181, 56, 0.12); border: 1px solid rgba(234, 181, 56, 0.55);
+    color: #ffe49c; transition: border-color 0.15s, background 0.15s;
+  }
+  .home-link:hover { border-color: #fde047; background: rgba(234, 181, 56, 0.24); color: #fff8db; }
+  .topbar h1 { margin: 0; font-size: 14px; color: #fff4d6; letter-spacing: 0.06em; white-space: nowrap; }
+  .pad-badge {
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid #3c4b78; background: #151d36; color: #9aa8c7;
+    cursor: pointer; white-space: nowrap; transition: all 0.15s;
+  }
+  .pad-badge.connected {
+    border-color: var(--green); background: rgba(52, 211, 153, 0.16); color: #a7f3d0;
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.28);
+  }
+  #status-bar { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; text-align: center; }
+  .top-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  /* EDGE-TO-EDGE FULL-WINDOW 16:9 ARCADE VIEWPORT */
+  .viewport-shell {
+    flex: 1 1 auto; min-height: 0; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, #140e24 0%, #05070f 86%);
+    position: relative; padding: 4px;
+  }
+  .stage-wrap {
+    position: relative;
+    width: min(100%, calc((100dvh - 80px) * 16 / 9));
+    height: min(100%, calc(100vw * 9 / 16));
+    aspect-ratio: 16 / 9;
+    border: 2px solid var(--gold); border-radius: 6px; overflow: hidden;
+    box-shadow: 0 0 54px rgba(0, 0, 0, 0.88); background: #070a16;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  body.on-home .viewport-shell { padding: 0; }
+  body.on-home .stage-wrap {
+    width: 100%; height: 100%; aspect-ratio: auto;
+    border: 0; border-radius: 0; box-shadow: none;
+  }
+  body.on-home .topbar {
+    background: rgba(6, 9, 20, 0.92);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+  body.on-home #status-bar,
+  body.on-home #btn-controls,
+  body.on-home #btn-voices,
+  body.on-home #btn-music { display: none; }
+  body.on-home .topbar h1 { opacity: 0.72; font-weight: 700; letter-spacing: 0.12em; font-size: 12px; }
+  body.on-home .top-actions button.ctrl {
+    background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.14);
+    color: rgba(226, 232, 240, 0.78);
+  }
+  body.on-home .top-actions button.ctrl:hover { border-color: rgba(243, 198, 87, 0.65); color: #fff5d6; }
+  .stage-wrap:fullscreen {
+    width: 100vw; height: 100dvh; max-width: none; max-height: none;
+    border: none; border-radius: 0;
+  }
+  canvas { width: 100%; height: 100%; display: block; object-fit: contain; cursor: pointer; touch-action: none; }
+
+  /* Floating Skip button for Cutscenes (tap-friendly on phones & tablets!) */
+  .skip-scene-btn {
+    position: absolute; top: 10px; right: 12px; z-index: 16;
+    padding: 8px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 800;
+    background: rgba(10, 14, 28, 0.86); border: 1.5px solid var(--gold); color: #ffe49c;
+    cursor: pointer; backdrop-filter: blur(6px);
+  }
+  .skip-scene-btn.hidden { display: none; }
+
+  /* Floating In-Canvas Touch Action Cluster (shown in landscape touch mode!) */
+  .touch-hud {
+    position: absolute; inset: 0; pointer-events: none; z-index: 14; display: none;
+  }
+  body.touch-ui.in-battle .touch-hud { display: block; }
+  .touch-pause-btn {
+    position: absolute; top: 44px; right: 10px; pointer-events: auto;
+    width: 40px; height: 40px; border-radius: 50%;
+    background: rgba(10, 15, 32, 0.72); border: 1.5px solid rgba(234, 181, 56, 0.75);
+    color: #ffe49c; font-size: 14px; font-weight: 900;
+  }
+  .touch-actions {
+    position: absolute; right: 12px; bottom: 12px; pointer-events: auto;
+    display: flex; align-items: flex-end; gap: 10px;
+  }
+  .t-btn {
+    border-radius: 50%; font-weight: 900; letter-spacing: 0.03em; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    touch-action: none; backdrop-filter: blur(4px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  }
+  .t-btn:active, .t-btn.pressed { transform: scale(0.93); filter: brightness(1.25); }
+  .t-btn-fire {
+    width: 68px; height: 68px; font-size: 11.5px;
+    background: rgba(14, 116, 144, 0.86); border: 2.5px solid #38f2ff; color: #ecfeff;
+  }
+  .t-btn-shield {
+    width: 60px; height: 60px; font-size: 10.5px;
+    background: rgba(17, 52, 74, 0.84); border: 2px solid #67e8f9; color: #cffafe;
+  }
+  .t-btn-burst {
+    width: 60px; height: 60px; font-size: 10px;
+    background: rgba(120, 53, 15, 0.86); border: 2px solid #fbbf24; color: #fef3c7;
+  }
+  .t-btn-focus {
+    width: 58px; height: 58px; font-size: 10.5px;
+    background: rgba(15, 23, 48, 0.76); border: 2px solid #94a3b8; color: #e2e8f0;
+  }
+  .t-btn-focus.pressed { border-color: var(--cyan); background: rgba(56, 242, 255, 0.28); color: #fff; }
+  .t-btn-tf {
+    width: 72px; height: 72px; font-size: 11px;
+    background: rgba(12, 34, 58, 0.80); border: 2.5px solid var(--cyan); color: #c7fbff;
+  }
+  .t-btn-bomb {
+    width: 78px; height: 78px; font-size: 12px;
+    background: rgba(127, 29, 29, 0.84); border: 2.5px solid #fde047; color: #fff5d6;
+  }
+  .t-btn small { font-size: 9px; opacity: 0.88; margin-top: 1px; }
+
+  /* Dedicated Portrait Mobile Deck (keeps thumbs completely BELOW the 16:9 battle!) */
+  .mobile-deck {
+    display: none; flex: 1 1 auto; min-height: 0; width: 100%;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 12px; background: linear-gradient(180deg, #090d1e, #05070f);
+    border-top: 1px solid #2b3556; touch-action: none;
+  }
+  .mobile-pad {
+    flex: 1 1 auto; border-radius: 14px;
+    border: 1.5px dashed rgba(56, 242, 255, 0.42);
+    background: radial-gradient(circle at center, rgba(56, 242, 255, 0.08), rgba(10, 15, 32, 0.7));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; color: #8ecae6; font-size: 12px; font-weight: 700; gap: 4px;
+    touch-action: none;
+  }
+  .mobile-pad span.sub-tip { font-size: 10.5px; color: #64748b; font-weight: 600; }
+  .mobile-deck-btns {
+    display: flex; flex-direction: column; justify-content: center; gap: 10px; flex-shrink: 0;
+  }
+  .mobile-deck-row { display: flex; gap: 10px; justify-content: center; }
+
+  .overlay {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 35%, rgba(16, 12, 32, 0.82), rgba(5, 7, 15, 0.92));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px; text-align: center; z-index: 10;
+  }
+  .overlay.hidden { display: none; }
+  .eyebrow {
+    font-size: 11px; font-weight: 900; letter-spacing: 0.22em; color: var(--cyan);
+    text-transform: uppercase; margin-bottom: 4px;
+  }
+  .overlay h2 { margin: 0 0 6px; font-size: clamp(24px, 3vw, 40px); color: #ffe49c; letter-spacing: 0.06em; }
+  .overlay p.sub { margin: 0 0 18px; color: var(--muted); max-width: 780px; font-size: clamp(12.5px, 1.2vw, 15px); }
+  /* === CINEMATIC 1990s ANIME PILOT HANGAR (Full-Bleed Spotlight + 5-Pilot Roster Dock) === */
+  #hangar-overlay.hangar-overlay {
+    padding: 0; text-align: left; align-items: stretch; justify-content: stretch;
+    background: #060916; overflow: hidden;
+  }
+  .hangar-bg-wrap {
+    position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0;
+  }
+  @keyframes hangarDrift {
+    0%   { transform: scale(1.03) translate3d(0, 0, 0); }
+    50%  { transform: scale(1.075) translate3d(-0.6%, -0.4%, 0); }
+    100% { transform: scale(1.03) translate3d(0, 0, 0); }
+  }
+  .hangar-bg-img {
+    position: absolute; inset: -2%; width: 104%; height: 104%;
+    object-fit: cover; object-position: center 45%;
+    animation: hangarDrift 28s ease-in-out infinite;
+    filter: brightness(0.46) contrast(1.08) saturate(0.92);
+  }
+  .hangar-vignette {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse at 52% 46%, var(--spot-glow, rgba(239, 68, 68, 0.30)) 0%, rgba(6, 9, 20, 0.0) 48%),
+      linear-gradient(90deg, rgba(6, 9, 20, 0.86) 0%, rgba(7, 11, 24, 0.36) 32%, rgba(7, 11, 24, 0.24) 50%, rgba(7, 11, 24, 0.42) 72%, rgba(6, 9, 20, 0.86) 100%),
+      linear-gradient(180deg, rgba(6, 9, 20, 0.72) 0%, rgba(6, 9, 20, 0.05) 20%, rgba(6, 9, 20, 0.08) 72%, rgba(5, 8, 18, 0.94) 100%);
+    transition: background 0.35s ease;
+  }
+  .hangar-shell {
+    position: relative; z-index: 2; width: 100%; height: 100%;
+    padding: clamp(16px, 2.8vh, 28px) clamp(24px, 4vw, 52px) clamp(14px, 2.4vh, 24px);
+    display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  }
+  .hangar-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .hangar-head-left { display: flex; align-items: center; gap: 14px; }
+  .hangar-back-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 5px; cursor: pointer;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #f4f1e6; font-size: 12.5px; font-weight: 700;
+    transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+  }
+  .hangar-back-btn:hover { border-color: #f3c657; color: #fde087; background: rgba(243, 198, 87, 0.12); }
+  .hangar-head-titles .eyebrow { margin: 0 0 2px; font-size: 10px; color: rgba(243, 198, 87, 0.85); }
+  .hangar-head-titles h2 {
+    margin: 0; font-size: clamp(18px, 2vw, 24px); color: #fff6e0; letter-spacing: 0.06em;
+  }
+  .hangar-mode-pill {
+    padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
+    text-transform: uppercase; background: rgba(243, 198, 87, 0.12);
+    border: 1px solid rgba(243, 198, 87, 0.42); color: #fde087; white-space: nowrap;
+  }
+  .hangar-mode-pill.ngplus {
+    background: rgba(244, 63, 94, 0.16); border-color: rgba(251, 113, 133, 0.55); color: #fecdd3;
+  }
+
+  .hangar-spotlight {
+    position: relative; flex: 1 1 auto; min-height: 0;
+    display: grid; grid-template-columns: minmax(250px, 0.86fr) minmax(320px, 1.38fr) minmax(240px, 0.82fr);
+    align-items: center; gap: clamp(12px, 2vw, 28px);
+  }
+  .spotlight-info {
+    position: relative; z-index: 3;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .spot-identity { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .spot-identity-row { display: flex; align-items: center; gap: 13px; }
+  .spot-portrait-frame {
+    position: relative; width: clamp(78px, 7.6vw, 102px); height: clamp(78px, 7.6vw, 102px);
+    flex-shrink: 0; border-radius: 10px; overflow: hidden;
+    border: 2px solid rgba(243, 198, 87, 0.78);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 24px rgba(243, 198, 87, 0.22);
+    background: #0c1226;
+  }
+  .spot-portrait-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .spot-code {
+    font-size: 10.5px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--cyan); margin-bottom: 4px;
+  }
+  .spot-name {
+    margin: 0; font-size: clamp(24px, 2.7vw, 36px); font-weight: 900; line-height: 1.02;
+    color: #fff7e2; letter-spacing: 0.02em; text-shadow: 0 6px 24px rgba(0, 0, 0, 0.78);
+  }
+  .spot-quote {
+    margin: 2px 0 0; font-size: 12.5px; font-style: italic; color: rgba(226, 232, 240, 0.82);
+    line-height: 1.4; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+  }
+
+  .spot-specs {
+    position: relative; z-index: 3;
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 14px 16px; border-radius: 8px;
+    background: rgba(9, 14, 30, 0.72); border: 1px solid rgba(255, 255, 255, 0.13);
+    border-right: 3px solid #f3c657; backdrop-filter: blur(8px);
+  }
+  .spot-spec-item { display: flex; flex-direction: column; gap: 3px; }
+  .spot-spec-k {
+    font-size: 10px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+    color: rgba(243, 198, 87, 0.85);
+  }
+  .spot-spec-v { font-size: 13px; font-weight: 650; color: #f1f5f9; line-height: 1.35; }
+
+  .spot-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .spot-launch-btn {
+    width: 100%; max-width: 270px; min-height: 48px; padding: 12px 22px; border-radius: 5px;
+    border: 1px solid #f7d97e; cursor: pointer;
+    background: linear-gradient(100deg, #f3c657 0%, #e59c2e 100%);
+    color: #141218; font-size: 15px; font-weight: 900; letter-spacing: 0.05em;
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 14px;
+    box-shadow: 0 10px 30px rgba(229, 156, 46, 0.34);
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+  }
+  .spot-launch-btn:hover {
+    transform: translateY(-2px); filter: brightness(1.07);
+    box-shadow: 0 14px 36px rgba(243, 198, 87, 0.50), 0 0 0 2px rgba(255, 248, 220, 0.85);
+  }
+  .spot-hint { font-size: 11px; color: rgba(186, 200, 224, 0.78); }
+
+  .spotlight-mecha {
+    position: relative; z-index: 2; width: 100%; height: 100%;
+    min-height: 290px; max-height: 540px;
+    display: flex; align-items: center; justify-content: center; pointer-events: none;
+  }
+  .spotlight-ring {
+    position: absolute; bottom: 4%; width: min(440px, 86%); height: 64px; border-radius: 50%;
+    background: radial-gradient(ellipse at center, var(--spot-glow, rgba(243, 198, 87, 0.42)) 0%, rgba(0, 0, 0, 0) 74%);
+    border: 1px solid rgba(243, 198, 87, 0.30);
+    transform: perspective(260px) rotateX(64deg);
+  }
+  @keyframes mechFloat {
+    0%, 100% { transform: translateY(0px) scale(1); }
+    50%      { transform: translateY(-11px) scale(1.02); }
+  }
+  .spot-mech-img {
+    position: relative; z-index: 2;
+    height: min(100%, 54vh); max-width: 108%; width: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 24px 44px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 34px var(--spot-glow, rgba(243, 198, 87, 0.36)));
+    animation: mechFloat 4.2s ease-in-out infinite;
+  }
+
+  /* Bottom 5-Pilot Roster Strip */
+  .leaders {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;
+    width: 100%; margin: 0;
+  }
+  .leader-card {
+    position: relative; display: flex; align-items: center; gap: 10px;
+    background: rgba(10, 15, 32, 0.76); border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px; padding: 8px 10px; cursor: pointer; text-align: left; color: var(--text);
+    backdrop-filter: blur(6px);
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  }
+  .leader-card::before {
+    content: ""; position: absolute; left: 10px; right: 10px; top: -1px; height: 2.5px;
+    border-radius: 2px; background: #f3c657; opacity: 0; transition: opacity 0.14s ease;
+  }
+  .leader-card:hover { transform: translateY(-2px); border-color: rgba(243, 198, 87, 0.55); background: rgba(18, 26, 52, 0.88); }
+  .leader-card.active {
+    border-color: #f3c657; background: rgba(26, 33, 62, 0.92);
+    box-shadow: 0 8px 26px rgba(243, 198, 87, 0.24); transform: translateY(-3px);
+  }
+  .leader-card.active::before { opacity: 1; }
+  .leader-card.locked { opacity: 0.62; cursor: not-allowed; background: rgba(8, 12, 24, 0.82); border-color: rgba(255, 255, 255, 0.08); }
+  .leader-card.locked:hover { transform: none; border-color: rgba(255, 255, 255, 0.12); }
+  .leader-card.locked .card-art {
+    position: relative; background: radial-gradient(circle at center, rgba(30, 41, 59, 0.85), rgba(8, 12, 24, 0.96));
+    border-radius: 6px; border: 1px dashed rgba(148, 163, 184, 0.35);
+  }
+  .leader-card.locked .card-art img { opacity: 0; pointer-events: none; }
+  .leader-card.locked .card-art::before {
+    content: "?"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 26px; font-weight: 900; color: rgba(243, 198, 87, 0.45);
+  }
+  .leader-card .ng-tag {
+    display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 9px; font-weight: 900;
+    background: rgba(244, 63, 94, 0.22); border: 1px solid #fb7185; color: #fecdd3; margin-left: 4px;
+  }
+  .card-art { width: 52px; height: 52px; flex-shrink: 0; margin: 0; display: block; }
+  .card-art img.pilot {
+    width: 52px; height: 52px; object-fit: cover; border-radius: 6px;
+    border: 1px solid rgba(243, 198, 87, 0.45); display: block;
+  }
+  .card-meta { min-width: 0; flex: 1 1 auto; }
+  .leader-card h3 {
+    margin: 0 0 2px; font-size: 12.5px; color: #fff5d9;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .leader-card .ship {
+    font-size: 10px; color: var(--cyan); font-weight: 700;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .leader-card .desc { display: none; }
+
+  /* === CINEMATIC 1990s ANIME EDITORIAL HOME SCREEN (Papifa-inspired clean hierarchy) === */
+  #start-overlay.home-overlay {
+    padding: 0; text-align: left; align-items: stretch; justify-content: stretch;
+    background: #060916; overflow: hidden;
+  }
+  .title-bg-wrap {
+    position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0;
+  }
+  @keyframes titleArtDrift {
+    0%   { transform: translate3d(calc(var(--px, 0px) - 0.6%), calc(var(--py, 0px) - 0.4%), 0) scale(1.045); }
+    50%  { transform: translate3d(calc(var(--px, 0px) + 0.9%), calc(var(--py, 0px) + 0.5%), 0) scale(1.09); }
+    100% { transform: translate3d(calc(var(--px, 0px) - 0.6%), calc(var(--py, 0px) - 0.4%), 0) scale(1.045); }
+  }
+  .title-bg-img {
+    position: absolute; inset: -3%; width: 106%; height: 106%;
+    object-fit: cover; object-position: 64% 46%;
+    animation: titleArtDrift 26s ease-in-out infinite;
+    will-change: transform; filter: contrast(1.04) saturate(1.06);
+  }
+  .title-fx-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; mix-blend-mode: screen; opacity: 0.92;
+  }
+  .title-vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(96deg, rgba(6, 9, 20, 0.90) 0%, rgba(7, 11, 24, 0.72) 28%, rgba(8, 12, 26, 0.24) 50%, rgba(6, 9, 20, 0.0) 68%, rgba(5, 8, 18, 0.24) 100%),
+      linear-gradient(180deg, rgba(6, 9, 20, 0.40) 0%, rgba(6, 9, 20, 0.0) 18%, rgba(6, 9, 20, 0.0) 78%, rgba(5, 8, 18, 0.68) 100%);
+  }
+  .title-scanlines {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0.055;
+    background: repeating-linear-gradient(180deg, rgba(255,255,255,0) 0 2px, rgba(0,0,0,0.85) 2px 3px);
+  }
+
+  .home-stage {
+    position: relative; z-index: 2; width: 100%; height: 100%;
+    padding: clamp(22px, 3.8vh, 42px) clamp(28px, 4.4vw, 56px) clamp(16px, 2.8vh, 30px);
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .home-col {
+    width: min(410px, 46%); display: flex; flex-direction: column; justify-content: center;
+    flex: 1 1 auto; min-height: 0;
+  }
+  .home-eyebrow {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.24em; text-transform: uppercase;
+    color: rgba(246, 205, 108, 0.88); margin-bottom: 10px;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .home-eyebrow::before {
+    content: ""; display: inline-block; width: 22px; height: 2px;
+    background: linear-gradient(90deg, #ef4444, #f5c451);
+  }
+  .home-title {
+    margin: 0; line-height: 0.9; font-weight: 900; letter-spacing: -0.025em;
+    text-shadow: 0 10px 36px rgba(0, 0, 0, 0.72);
+  }
+  .home-title .ht-top {
+    display: block; font-size: clamp(32px, 3.8vw, 52px); color: #fff6e0;
+    letter-spacing: 0.06em; font-weight: 900;
+  }
+  .home-title .ht-main {
+    display: block; font-size: clamp(54px, 6.4vw, 88px); font-style: italic;
+    letter-spacing: -0.03em; padding-right: 6px;
+    background: linear-gradient(180deg, #fff5cf 0%, #f5c451 48%, #e2533c 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 20px rgba(226, 83, 60, 0.34));
+  }
+  .home-sub {
+    margin: 12px 0 0; font-size: clamp(13px, 1.15vw, 15.5px); line-height: 1.45;
+    color: rgba(226, 232, 240, 0.84); max-width: 360px; font-weight: 500;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+  }
+
+  .home-menu-list {
+    width: min(352px, 100%); margin-top: clamp(18px, 2.8vh, 30px);
+    display: flex; flex-direction: column;
+  }
+  .home-cta {
+    width: 100%; min-height: 50px; padding: 12px 18px; margin-bottom: 10px;
+    border-radius: 5px; border: 1px solid #f7d97e; cursor: pointer;
+    background: linear-gradient(100deg, #f3c657 0%, #e59c2e 100%);
+    color: #141218; font-size: 15.5px; font-weight: 900; letter-spacing: 0.04em;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    box-shadow: 0 10px 28px rgba(229, 156, 46, 0.28), 0 0 0 1px rgba(255, 245, 207, 0.22) inset;
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+  }
+  .home-cta .cta-right {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 11.5px; font-weight: 800; letter-spacing: 0.04em; color: rgba(20, 18, 24, 0.72);
+  }
+  .home-cta .cta-arrow { font-size: 20px; line-height: 1; font-weight: 600; color: #141218; }
+  .home-cta:hover, .home-cta.focused {
+    transform: translateX(4px); filter: brightness(1.07);
+    box-shadow: 0 12px 34px rgba(243, 198, 87, 0.46), 0 0 0 2px rgba(255, 248, 220, 0.85);
+  }
+
+  .home-row {
+    position: relative; width: 100%; min-height: 43px; padding: 10px 6px;
+    background: none; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    color: #f4f1e6; font-size: 14.5px; font-weight: 650; letter-spacing: 0.015em;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    cursor: pointer; text-align: left;
+    transition: color 0.14s ease, padding-left 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  }
+  .home-row::before {
+    content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px;
+    border-radius: 2px; background: #f3c657; opacity: 0; transform: scaleY(0.4);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+  }
+  .home-row .row-meta {
+    font-size: 12px; font-weight: 550; color: rgba(229, 206, 152, 0.82);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .home-row:hover, .home-row.focused {
+    color: #fde087; padding-left: 10px;
+    border-bottom-color: rgba(243, 198, 87, 0.52);
+    background: linear-gradient(90deg, rgba(243, 198, 87, 0.12), rgba(243, 198, 87, 0));
+  }
+  .home-row:hover::before, .home-row.focused::before { opacity: 1; transform: scaleY(1); }
+  .home-row.ngplus-ready { color: #ffe2e8; }
+  .home-row.ngplus-ready .row-meta { color: #fda4af; font-weight: 700; }
+  .home-row.locked-ng { opacity: 0.54; }
+  .home-row.locked-ng:hover { color: #cbd5e1; padding-left: 6px; background: none; }
+  .home-row.locked-ng:hover::before { opacity: 0; }
+
+  .home-row-split {
+    display: grid; grid-template-columns: 1.35fr 0.85fr 0.85fr;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .home-row-split .home-row {
+    border-bottom: 0; min-height: 40px; padding: 9px 6px; font-size: 13px;
+  }
+  .home-row-split .home-row + .home-row {
+    border-left: 1px solid rgba(255, 255, 255, 0.12); padding-left: 10px;
+  }
+  .home-row-split .home-row::before { display: none; }
+  .home-row-split .home-row:hover { padding-left: 6px; }
+  .home-row-split .home-row + .home-row:hover { padding-left: 10px; }
+
+  .home-bottom-bar {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+    margin-top: 12px;
+  }
+  .home-foot { display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
+  .home-overlay .title-hint {
+    margin: 0; font-size: 11.5px; color: rgba(186, 200, 224, 0.78);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+  }
+  .home-overlay .preload-status,
+  .home-overlay .preload-status.ready {
+    margin: 0; width: min(360px, 100%); background: transparent; border: 0; border-radius: 0;
+    padding: 0; align-items: flex-start; gap: 4px; transition: opacity 0.4s ease;
+  }
+  .home-overlay .preload-text { font-size: 10.5px; font-weight: 600; color: rgba(148, 174, 210, 0.82); }
+  .home-overlay .preload-status.ready .preload-text { color: rgba(134, 239, 172, 0.78); }
+  .home-overlay .preload-bar { width: 180px; height: 2px; background: rgba(255, 255, 255, 0.14); }
+  .home-overlay .preload-status.ready .preload-bar { display: none; }
+
+  /* Floating Anime Title-Theme Visualizer Pill (bottom-right) */
+  .title-bgm-pill {
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 7px 13px; border-radius: 999px; cursor: pointer;
+    background: rgba(8, 12, 26, 0.68); border: 1px solid rgba(243, 198, 87, 0.36);
+    color: #f8f1dc; font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .title-bgm-pill:hover {
+    border-color: #f3c657; background: rgba(14, 20, 42, 0.84); transform: translateY(-1px);
+  }
+  .title-bgm-pill.waiting {
+    border-color: rgba(243, 198, 87, 0.72);
+    box-shadow: 0 0 18px rgba(243, 198, 87, 0.26);
+  }
+  .bgm-eq {
+    display: inline-flex; align-items: flex-end; gap: 2.5px; height: 12px; width: 13px;
+  }
+  .bgm-eq i {
+    display: block; width: 3px; height: 4px; border-radius: 1.5px; background: #f3c657;
+    transition: height 0.2s ease;
+  }
+  @keyframes eqBounce1 { 0%,100% { height: 4px; } 50% { height: 12px; } }
+  @keyframes eqBounce2 { 0%,100% { height: 11px; } 50% { height: 3px; } }
+  @keyframes eqBounce3 { 0%,100% { height: 6px; } 50% { height: 10px; } }
+  .title-bgm-pill.playing .bgm-eq i:nth-child(1) { animation: eqBounce1 0.68s ease-in-out infinite; }
+  .title-bgm-pill.playing .bgm-eq i:nth-child(2) { animation: eqBounce2 0.54s ease-in-out infinite; }
+  .title-bgm-pill.playing .bgm-eq i:nth-child(3) { animation: eqBounce3 0.78s ease-in-out infinite; }
+  .title-bgm-pill.muted-bgm { opacity: 0.62; border-color: rgba(148, 163, 184, 0.35); }
+  .title-bgm-pill.muted-bgm .bgm-eq i { background: #94a3b8; height: 3px; }
+
+  /* === PAPIFA-STYLE FLOATING INTERACTIVE TUTORIAL HUD CARD === */
+  .tutorial-panel {
+    position: absolute; left: 16px; bottom: 16px; z-index: 18;
+    width: min(590px, calc(100% - 32px));
+    padding: 14px 16px; border-radius: 10px;
+    background: rgba(8, 12, 26, 0.88);
+    border: 1.5px solid rgba(243, 198, 87, 0.68);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(8px);
+    display: grid; grid-template-columns: 168px 1fr; gap: 14px; align-items: center;
+  }
+  .tutorial-panel.hidden { display: none; }
+  .tutorial-panel[data-phase="done"] { border-color: #4ade80; box-shadow: 0 0 28px rgba(74, 222, 128, 0.32); }
+  .tutorial-panel[data-phase="complete"] {
+    left: 50%; bottom: 50%; transform: translate(-50%, 50%);
+    grid-template-columns: 1fr; text-align: center; max-width: 460px; padding: 24px 26px;
+  }
+  .tut-pad { display: flex; align-items: center; justify-content: center; }
+  .tut-pad-svg { width: 164px; height: auto; display: block; }
+  .tut-pad-svg .tp-body { fill: #121a34; stroke: #4b5e94; stroke-width: 2; }
+  .tut-pad-svg [data-tpad] { fill: #1e294a; stroke: #5a6fa8; stroke-width: 1.6; transition: fill 0.08s, stroke 0.08s; }
+  .tut-pad-svg [data-tpad].target { stroke: #fde047; stroke-width: 2.6; fill: rgba(243, 198, 87, 0.42); filter: drop-shadow(0 0 5px rgba(243, 198, 87, 0.8)); }
+  .tut-pad-svg [data-tpad].on { fill: #38f2ff !important; stroke: #ffffff !important; filter: drop-shadow(0 0 6px #38f2ff); }
+  .tut-pad-svg text { fill: #e2e8f0; font-size: 8.5px; font-weight: 800; text-anchor: middle; pointer-events: none; }
+  .tut-meta { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+  .tut-count { font-size: 11px; font-weight: 800; color: #94a3b8; letter-spacing: 0.08em; }
+  .tut-phase {
+    padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 900; letter-spacing: 0.08em;
+    text-transform: uppercase; background: rgba(56, 242, 255, 0.16); border: 1px solid #38f2ff; color: #a5f3fc;
+  }
+  .tutorial-panel[data-phase="try"] .tut-phase {
+    background: rgba(243, 198, 87, 0.2); border-color: #f3c657; color: #fde047;
+  }
+  .tutorial-panel[data-phase="done"] .tut-phase {
+    background: rgba(74, 222, 128, 0.2); border-color: #4ade80; color: #86efac;
+  }
+  .tut-title { margin: 0 0 4px; font-size: 17px; color: #fff6e0; letter-spacing: 0.02em; }
+  .tut-caption { margin: 0 0 10px; font-size: 12.5px; color: #cbd5e1; line-height: 1.42; }
+  .tut-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tut-btn {
+    padding: 5px 11px; border-radius: 5px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18); color: #e2e8f0;
+  }
+  .tut-btn:hover { border-color: #f3c657; color: #fde047; }
+  .tut-btn.primary {
+    background: linear-gradient(100deg, #f3c657, #e59c2e); border-color: #f7d97e; color: #141218; font-weight: 900;
+    padding: 9px 18px; font-size: 13.5px;
+  }
+  .tut-complete.hidden, .tut-pad.hidden, .tut-body.hidden { display: none; }
+  .tut-complete h3 { margin: 0 0 6px; font-size: 24px; color: #fde047; }
+  .tut-complete p { margin: 0 0 16px; font-size: 13.5px; color: #cbd5e1; line-height: 1.45; }
+  .tut-complete-row { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+  .branch-grid { display: grid; grid-template-columns: repeat(2, minmax(250px, 360px)); gap: 18px; margin-top: 12px; }
+  .branch-card {
+    padding: 18px; border-radius: 16px; border: 2px solid var(--border); cursor: pointer;
+    background: rgba(16, 22, 42, 0.95); text-align: left; color: var(--text);
+    transition: transform 0.14s, box-shadow 0.14s, border-color 0.14s;
+  }
+  .branch-card:hover { transform: translateY(-3px); }
+  .branch-card.rev { border-color: #ef4444; box-shadow: 0 0 24px rgba(239, 68, 68, 0.35); }
+  .branch-card.cnt { border-color: #facc15; box-shadow: 0 0 24px rgba(250, 204, 21, 0.30); }
+  .branch-card.focused {
+    transform: translateY(-5px) scale(1.03);
+    border-color: #fde047;
+    box-shadow: 0 0 36px rgba(253, 224, 71, 0.65), inset 0 0 18px rgba(253, 224, 71, 0.16);
+    outline: 3px solid #fde047;
+  }
+  .branch-card .select-pill {
+    display: inline-block; margin-top: 10px; padding: 3px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 900; letter-spacing: 0.04em;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid #475569; color: #94a3b8;
+  }
+  .branch-card.focused .select-pill {
+    background: #fde047; border-color: #fef08a; color: #0f172a;
+  }
+  .branch-card h3 { margin: 0 0 6px; font-size: 18px; }
+  .branch-card p { margin: 0; font-size: 12.5px; color: #cbd5e1; line-height: 1.45; }
+
+  .stage-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 14px; }
+  .stage-pill {
+    padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 800;
+    border: 1.5px solid #3c4d7c; background: rgba(18, 24, 46, 0.92); color: #b8c7e6; cursor: pointer;
+  }
+  .stage-pill:hover { border-color: var(--cyan); color: #fff; }
+  .stage-pill.active { border-color: var(--gold); background: rgba(234, 181, 56, 0.22); color: #fff4d6; box-shadow: 0 0 14px rgba(234, 181, 56, 0.35); }
+  .launch-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+  .launch-btn {
+    padding: 13px 40px; font-size: 17px; font-weight: 900; letter-spacing: 0.06em;
+    border-radius: 999px; border: 2px solid #fde047;
+    background: linear-gradient(90deg, #b91c1c, #dc2626); color: #fff8e6;
+    cursor: pointer; box-shadow: 0 0 28px rgba(220, 38, 38, 0.55);
+  }
+  .launch-btn:hover { filter: brightness(1.12); }
+  .secondary-btn {
+    padding: 10px 18px; font-size: 13px; font-weight: 700; border-radius: 999px;
+    border: 1.5px solid #495d94; background: rgba(22, 30, 56, 0.92); color: #dce6ff;
+    cursor: pointer;
+  }
+  .secondary-btn:hover { border-color: var(--cyan); color: #fff; }
+  .secondary-btn.on { border-color: var(--gold); background: rgba(234, 181, 56, 0.16); color: #ffe59c; }
+  .title-hint { margin-top: 10px; font-size: 12px; color: #8da0c7; }
+  .preload-status {
+    margin-top: 10px; width: min(520px, 92%);
+    background: rgba(10, 16, 34, 0.85); border: 1px solid #2f416e; border-radius: 999px;
+    padding: 5px 14px; display: flex; flex-direction: column; gap: 4px; align-items: center;
+  }
+  .preload-status.ready { border-color: rgba(52, 211, 153, 0.55); background: rgba(12, 34, 28, 0.72); }
+  .preload-text { font-size: 11px; font-weight: 700; color: #bae6fd; }
+  .preload-status.ready .preload-text { color: #86efac; }
+  .preload-bar { width: 100%; height: 4px; border-radius: 999px; background: rgba(51, 65, 102, 0.55); overflow: hidden; }
+  .preload-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, var(--cyan), var(--green)); transition: width 0.18s ease-out; }
+
+  /* INTERACTIVE PAPIFA-STYLE CONTROLS & LIVE GAMEPAD TESTER MODAL */
+  .modal-card {
+    width: min(960px, 95%); max-height: 92%; overflow-y: auto;
+    background: var(--panel); border: 2px solid var(--gold); border-radius: 14px;
+    padding: 20px 24px; text-align: left; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.9);
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 12px; }
+  .modal-head h3 { margin: 0; font-size: 20px; color: #ffe49c; letter-spacing: 0.05em; }
+  .pad-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: center; }
+  .svg-wrap {
+    background: rgba(8, 12, 24, 0.85); border: 1px solid #2c385e; border-radius: 10px;
+    padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .svg-wrap svg { width: 100%; max-width: 440px; height: auto; }
+  .pad-el { fill: #1c2644; stroke: #4e6399; stroke-width: 2; transition: fill 0.06s, stroke 0.06s; }
+  .pad-el.lit { fill: #38f2ff !important; stroke: #ffffff !important; filter: drop-shadow(0 0 8px #38f2ff); }
+  .pad-lbl { fill: #dbeafe; font-size: 10px; font-weight: 800; pointer-events: none; text-anchor: middle; }
+  .pad-call { fill: #94a3b8; font-size: 9.5px; font-weight: 700; pointer-events: none; }
+  .bindings { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .bindings th, .bindings td { padding: 7px 8px; border-bottom: 1px solid #243052; text-align: left; }
+  .bindings th { color: var(--gold); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .bindings td b { color: #fff4d6; }
+  .kbd {
+    display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700;
+    background: #1a2442; border: 1px solid #495e94; color: #bae6fd;
+  }
+  .modal-footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-top: 14px; }
+
+  /* PAUSE MENU */
+  #pause-overlay { --hero: #eab538; padding: 4px; background: rgba(4, 6, 14, 0.74); backdrop-filter: blur(5px); container-type: size; }
+  .pause-card {
+    --cut: 18px;
+    width: min(860px, 94cqw); max-height: 96cqh; display: grid; grid-template-columns: 0.8fr 1fr;
+    background: linear-gradient(135deg, var(--hero), #eab538 45%, #7a5a16); padding: 2px; text-align: left;
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+    animation: pause-in 0.16s ease-out;
+  }
+  @keyframes pause-in { from { transform: translateX(-26px); opacity: 0; } }
+  .pause-hero {
+    position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
+    padding: clamp(10px, 3cqh, 20px); background: #0a0f20;
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut));
+  }
+  .pause-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+  .pause-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(6, 9, 20, 0.96) 12%, rgba(6, 9, 20, 0.5) 42%, transparent 66%); }
+  .pause-hero > div { position: relative; z-index: 1; }
+  #pause-hero { color: var(--hero); font-weight: 900; font-style: italic; letter-spacing: 0.04em; font-size: clamp(12px, 3cqh, 17px); }
+  #pause-quote { color: #f8fafc; font-style: italic; font-weight: 600; line-height: 1.35; font-size: clamp(12px, 3.1cqh, 18px); margin-top: 4px; text-wrap: balance; }
+  .pause-menu {
+    background: linear-gradient(160deg, #10182f, #090d1b); padding: clamp(8px, 3cqh, 20px) clamp(10px, 2.4cqw, 22px);
+    display: flex; flex-direction: column; gap: clamp(2px, 0.8cqh, 5px);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  }
+  .pause-menu h3 { margin: 0; font-size: clamp(18px, 5.4cqh, 34px); line-height: 1; font-weight: 900; font-style: italic; color: #fff4d6; letter-spacing: 0.04em; }
+  #pause-overlay.failed .pause-menu h3 { color: #f87171; }
+  .pause-info { display: flex; justify-content: space-between; gap: 12px; color: #a9b6d6; font-size: clamp(10px, 2.1cqh, 13px); font-weight: 600; margin: 2px 0 clamp(2px, 1.2cqh, 8px); white-space: nowrap; }
+  .pause-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+    padding: clamp(3px, 1.45cqh, 9px) 14px; font: 700 clamp(12px, 2.5cqh, 16px)/1.25 system-ui, sans-serif; text-align: left;
+    background: rgba(60, 77, 124, 0.2); border: 0; border-left: 4px solid transparent; color: #dbe4f7; cursor: pointer;
+  }
+  .pause-btn[hidden] { display: none; }
+  .pause-btn.active { background: linear-gradient(90deg, rgba(234, 181, 56, 0.4), rgba(234, 181, 56, 0.08)); border-left-color: #fde047; color: #fffbeb; }
+  .pause-btn.armed { background: #b91c1c; border-left-color: #fecaca; color: #fff; }
+  .pause-btn .ask { display: none; }
+  .pause-btn.armed .ask { display: inline; }
+  .pause-btn.armed .lbl { display: none; }
+  .pause-gap { height: clamp(0px, 0.9cqh, 6px); flex: none; }
+  .pause-side { color: #ffe49c; font-weight: 600; font-size: 0.86em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .pause-vol { display: flex; align-items: center; gap: 8px; }
+  .pause-bar {
+    width: clamp(80px, 14cqw, 130px); height: 10px;
+    background: linear-gradient(90deg, #eab538 var(--lvl, 70%), #27324f var(--lvl, 70%));
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);
+    mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);
+  }
+  .pause-val { width: 2.4em; text-align: right; font-variant-numeric: tabular-nums; font-size: 0.86em; color: #ffe49c; }
+  .pause-keys { color: #8794b5; font-size: clamp(9px, 1.9cqh, 12px); margin-top: auto; padding-top: clamp(2px, 1cqh, 8px); }
+
+  @container (max-height: 400px) {
+    .pause-card { width: 98cqw; max-height: 100cqh; }
+    .pause-menu { padding: 6px 12px; gap: 1px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; row-gap: 3px; align-content: center; }
+    .pause-menu h3, .pause-info, .pause-btn { grid-column: 1 / -1; }
+    .pause-info { margin: 0; }
+    .pause-gap, .pause-keys { display: none; }
+    .pause-btn { padding: 4px 10px; font-size: 12px; line-height: 1.35; }
+    .pause-btn[data-pause-act^="restart_"], .pause-btn[data-pause-act="controls"], .pause-btn[data-pause-act="title"] { grid-column: auto; }
+  }
+
+  /* COLLAPSIBLE TEST & ANIME SCENE DRAWER (T or Controller Select) */
+  .test-drawer {
+    position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%);
+    width: min(1240px, calc(100vw - 24px));
+    background: var(--panel); border: 1px solid var(--gold); border-radius: 10px;
+    padding: 10px 14px; display: none; flex-direction: column; gap: 8px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85); z-index: 30;
+    backdrop-filter: blur(8px);
+  }
+  .test-drawer.open { display: flex; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .row-label { font-size: 11px; font-weight: 800; color: var(--gold); text-transform: uppercase; min-width: 86px; }
+  button.ctrl {
+    background: #1a223d; border: 1px solid #3c4b78; color: #dce6ff;
+    padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  button.ctrl:hover { border-color: var(--cyan); }
+  button.ctrl.on { background: rgba(56, 242, 255, 0.18); border-color: var(--cyan); color: #9cf8ff; }
+  button.ctrl.act { background: rgba(234, 181, 56, 0.18); border-color: var(--gold); color: #ffe59c; }
+
+  /* BOTTOM PROMOTIONAL BANNER FOR OUR OTHER GAMES & TOOLS */
+  .promo-banner {
+    height: 36px; flex: 0 0 36px; padding: 0 10px;
+    background: linear-gradient(90deg, #090d1f 0%, #160c24 50%, #09131c 100%);
+    border-top: 1px solid #2c385e;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 11.5px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; z-index: 20;
+  }
+  .promo-banner::-webkit-scrollbar { display: none; }
+  .promo-label {
+    font-size: 10px; font-weight: 800; letter-spacing: 0.10em; text-transform: uppercase;
+    color: var(--gold); white-space: nowrap; flex-shrink: 0;
+  }
+  .promo-link {
+    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+    padding: 4px 10px; border-radius: 999px; text-decoration: none;
+    font-size: 11.5px; font-weight: 700; white-space: nowrap;
+    transition: transform 0.12s, box-shadow 0.15s, border-color 0.15s;
+  }
+  .promo-link:hover { transform: translateY(-1px); }
+  .promo-link span.promo-desc { font-weight: 500; opacity: 0.84; font-size: 10.5px; }
+  .promo-papifa {
+    background: rgba(56, 242, 255, 0.11); border: 1px solid rgba(56, 242, 255, 0.48); color: #cdfaff;
+  }
+  .promo-papifa:hover { border-color: #38f2ff; box-shadow: 0 0 12px rgba(56, 242, 255, 0.35); }
+  .promo-ff {
+    background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.50); color: #d1fae5;
+  }
+  .promo-ff:hover { border-color: #34d399; box-shadow: 0 0 12px rgba(52, 211, 153, 0.35); }
+  .promo-lit {
+    background: rgba(244, 114, 182, 0.12); border: 1px solid rgba(244, 114, 182, 0.50); color: #fce7f3;
+  }
+  .promo-lit:hover { border-color: #f472b6; box-shadow: 0 0 12px rgba(244, 114, 182, 0.35); }
+  .promo-de {
+    background: rgba(250, 204, 21, 0.12); border: 1px solid rgba(250, 204, 21, 0.50); color: #fef9c3;
+  }
+  .promo-de:hover { border-color: #facc15; box-shadow: 0 0 12px rgba(250, 204, 21, 0.35); }
+  .promo-gh {
+    background: rgba(251, 146, 60, 0.14); border: 1px solid rgba(251, 191, 36, 0.65); color: #fff3c4;
+  }
+  .promo-gh:hover { border-color: #fde047; box-shadow: 0 0 14px rgba(251, 191, 36, 0.42); }
+
+  @media (max-width: 1260px) {
+    .promo-label { display: none; }
+  }
+  @media (max-width: 1120px) {
+    .promo-link span.promo-desc { display: none; }
+  }
+
+  /* MOBILE PORTRAIT & LANDSCAPE RESPONSIVE TUNING (must stay at end of stylesheet!) */
+  @media (max-width: 820px) {
+    .topbar { padding: 0 8px; height: 38px; flex: 0 0 38px; gap: 6px; }
+    .topbar h1 { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+    #status-bar, #pad-badge, #btn-drawer, #btn-fullscreen { display: none; }
+    .top-actions { gap: 4px; }
+    .top-actions button.ctrl { padding: 4px 7px; font-size: 11px; }
+    .overlay {
+      position: fixed; inset: 38px 0 36px 0; z-index: 40;
+      justify-content: flex-start; overflow-y: auto; padding: 16px 14px 28px; touch-action: pan-y;
+    }
+    #start-overlay.home-overlay, #hangar-overlay.hangar-overlay { padding: 0; overflow-y: auto; }
+    .hangar-shell { padding: 14px 16px 20px; height: auto; min-height: 100%; }
+    .hangar-spotlight { grid-template-columns: 1fr; gap: 14px; }
+    .spotlight-mecha { min-height: 150px; max-height: 190px; order: -1; }
+    .leaders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .leader-card { padding: 7px 8px; }
+    .card-art, .card-art img.pilot { width: 42px; height: 42px; }
+    .leader-card h3 { font-size: 12px; }
+    .home-stage { padding: 20px 18px 18px; min-height: 100%; }
+    .home-col { width: 100%; max-width: 420px; justify-content: flex-start; }
+    .title-bg-img { object-position: 70% 35%; }
+    .title-vignette {
+      background: linear-gradient(180deg, rgba(6, 9, 20, 0.88) 0%, rgba(7, 11, 24, 0.76) 52%, rgba(6, 9, 20, 0.90) 100%);
+    }
+    .home-bottom-bar { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .overlay h2 { font-size: 24px; }
+    .overlay p.sub { font-size: 12.5px; margin-bottom: 14px; }
+    .launch-btn { padding: 12px 32px; font-size: 15px; }
+    .pad-grid { grid-template-columns: 1fr; }
+    .modal-card { padding: 14px; }
+    .promo-banner { justify-content: flex-start; padding: 0 8px; gap: 6px; }
+    .promo-link { padding: 4px 9px; font-size: 11px; }
+  }
+  @media (max-width: 540px) {
+    .topbar h1, #btn-controls { display: none; }
+    .topbar { justify-content: space-between; padding: 0 6px; }
+    .home-link { padding: 4px 8px; font-size: 11px; }
+    .top-actions button.ctrl { padding: 4px 7px; font-size: 11px; }
+  }
+  @media (max-width: 820px) and (orientation: portrait) {
+    .viewport-shell { flex: 0 0 auto; padding: 4px 2px; }
+    .stage-wrap { width: 100%; height: auto; border-radius: 4px; }
+    body.touch-ui .mobile-deck { display: flex; }
+    body.touch-ui.in-battle .touch-hud .touch-actions { display: none; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    .topbar { height: 30px; flex: 0 0 30px; padding: 0 8px; }
+    .topbar h1 { font-size: 11.5px; }
+    #status-bar, #pad-badge, #btn-drawer { display: none; }
+    .viewport-shell { padding: 0; }
+    .stage-wrap {
+      width: min(100vw, calc((100dvh - 30px) * 16 / 9));
+      height: min(calc(100dvh - 30px), calc(100vw * 9 / 16));
+      border-width: 1px; border-radius: 0;
+    }
+    .overlay { padding: 8px 14px; overflow-y: auto; touch-action: pan-y; }
+    #start-overlay.home-overlay, #hangar-overlay.hangar-overlay { padding: 0; }
+    .home-stage { padding: 12px 20px 10px; }
+    .home-title .ht-top { font-size: 24px; }
+    .home-title .ht-main { font-size: 40px; }
+    .home-sub { display: none; }
+    .home-menu-list { margin-top: 10px; }
+    .home-cta { min-height: 40px; padding: 8px 14px; margin-bottom: 6px; font-size: 14px; }
+    .home-row { min-height: 34px; padding: 6px 4px; font-size: 13px; }
+    .hangar-shell { padding: 8px 16px 10px; gap: 8px; }
+    .hangar-spotlight { grid-template-columns: 1.2fr 0.8fr; gap: 14px; }
+    .spot-portrait-frame { width: 70px; height: 70px; }
+    .spot-name { font-size: 22px; }
+    .spot-quote { display: none; }
+    .spot-specs { padding: 8px 10px; gap: 6px 12px; }
+    .spotlight-mecha { min-height: 130px; max-height: 185px; }
+    .leaders { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .leader-card { padding: 5px 6px; gap: 6px; }
+    .card-art, .card-art img.pilot { width: 34px; height: 34px; }
+    .leader-card h3 { font-size: 11px; }
+    .title-hint { display: none; }
+    .t-btn-tf { width: 62px; height: 62px; font-size: 10px; }
+    .t-btn-bomb { width: 68px; height: 68px; font-size: 11px; }
+    .t-btn-focus { width: 50px; height: 50px; font-size: 9.5px; }
+    .promo-banner { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="top-left">
+      <a class="home-link" href="/" title="Back to Metaskepsis">← Metaskepsis</a>
+      <h1 id="top-title">DEFENDING UTOPIA — STAGE 01</h1>
+      <button id="pad-badge" class="pad-badge" title="Open Controller & Controls Setup">⌨ Keyboard · Connect Controller</button>
+    </div>
+    <span id="status-bar">X Fire (Mash!) · LT Burst (-20%) · B Shield / Parry (-20%) · Y Transform · A Tap=Wingmen / Hold=REVOLUTION ROBOT</span>
+    <div class="top-actions">
+      <button class="ctrl" id="btn-controls">Controls / Pad</button>
+      <button class="ctrl on" id="btn-voices">Voices: ON</button>
+      <button class="ctrl on" id="btn-music">Music: ON</button>
+      <button class="ctrl act" id="btn-drawer">Test Tools (T)</button>
+      <button class="ctrl" id="btn-fullscreen">Fullscreen (F)</button>
+      <button class="ctrl" id="btn-mute">Mute</button>
+    </div>
+  </div>
+
+  <div class="viewport-shell">
+    <div id="stage-wrap" class="stage-wrap">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+      <button id="btn-skip-cutscene" class="skip-scene-btn hidden">SKIP INTRO [ENTER] ▸</button>
+
+      <!-- PAPIFA-STYLE INTERACTIVE PLAYABLE TUTORIAL PANEL -->
+      <section id="tutorial-panel" class="tutorial-panel hidden" data-phase="watch" aria-live="polite">
+        <div id="tut-pad-wrap" class="tut-pad" aria-hidden="true">
+          <svg class="tut-pad-svg" viewBox="0 0 220 148">
+            <rect data-tpad="LT" x="34" y="4" width="34" height="15" rx="5"/>
+            <rect data-tpad="RT" x="152" y="4" width="34" height="15" rx="5"/>
+            <text x="51" y="15">LT</text><text x="169" y="15">RT</text>
+            <rect data-tpad="LB" x="28" y="23" width="46" height="11" rx="4"/>
+            <rect data-tpad="RB" x="146" y="23" width="46" height="11" rx="4"/>
+            <text x="51" y="31.5">LB</text><text x="169" y="31.5">RB</text>
+            <path class="tp-body" d="M44 38 C70 30 150 30 176 38 C200 45 214 90 214 115 C214 136 196 142 184 136 C170 129 160 109 146 105 L74 105 C60 109 50 129 36 136 C24 142 6 136 6 115 C6 90 20 45 44 38 Z"/>
+            <circle cx="58" cy="66" r="16" fill="#0b1022" stroke="#475a8f" stroke-width="1.5"/>
+            <circle id="tut-ls-knob" data-tpad="LS" cx="58" cy="66" r="9.5"/>
+            <rect data-tpad="Y" x="155" y="42" width="18" height="18" rx="9"/><text x="164" y="54">Y</text>
+            <rect data-tpad="X" x="139" y="58" width="18" height="18" rx="9"/><text x="148" y="70">X</text>
+            <rect data-tpad="B" x="171" y="58" width="18" height="18" rx="9"/><text x="180" y="70">B</text>
+            <rect data-tpad="A" x="155" y="74" width="18" height="18" rx="9"/><text x="164" y="86">A</text>
+          </svg>
+        </div>
+        <div id="tut-body" class="tut-body">
+          <div class="tut-meta">
+            <span id="tut-count" class="tut-count">1 / 7</span>
+            <span id="tut-phase" class="tut-phase">WATCH</span>
+          </div>
+          <h3 id="tut-title" class="tut-title">Fly &amp; Dodge</h3>
+          <p id="tut-caption" class="tut-caption"></p>
+          <div class="tut-actions">
+            <button id="btn-tut-skip" class="tut-btn" type="button">Skip Step [Tab]</button>
+            <button id="btn-tut-exit" class="tut-btn" type="button">Exit [Esc]</button>
+          </div>
+        </div>
+        <div id="tut-complete" class="tut-complete hidden">
+          <h3>★ Tutorial Complete!</h3>
+          <p>You've mastered transforming, the Iron Curtain, Parrying golden boss strikes, Comrade Wingmen, and the Revolution Robot!</p>
+          <div class="tut-complete-row">
+            <button id="btn-tut-play" class="tut-btn primary" type="button">Launch Campaign →</button>
+            <button id="btn-tut-menu" class="tut-btn" type="button">Back to Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- IN-CANVAS MOBILE TOUCH OVERLAY (Landscape & Pause) -->
+      <div class="touch-hud" aria-label="Touch Controls">
+        <button id="touch-pause" class="touch-pause-btn" aria-label="Pause">❚❚</button>
+        <div class="touch-actions">
+          <button id="touch-shield" class="t-btn t-btn-shield">CURTAIN<small>-20%</small></button>
+          <button id="touch-burst" class="t-btn t-btn-burst">BURST<small>-20%</small></button>
+          <button id="touch-fire" class="t-btn t-btn-fire">FIRE<small>MASH</small></button>
+          <button id="touch-transform" class="t-btn t-btn-tf">HAMMER<small>SICKLE</small></button>
+          <button id="touch-bomb" class="t-btn t-btn-bomb">COMRADE<small id="touch-bomb-cnt">◆◆◆</small></button>
+        </div>
+      </div>
+
+      <!-- CINEMATIC 1990s ANIME HOME SCREEN OVERLAY -->
+      <div id="start-overlay" class="overlay home-overlay">
+        <div class="title-bg-wrap" aria-hidden="true">
+          <img id="title-bg-img" class="title-bg-img" src="assets/scene_title_bg.webp" alt="">
+          <canvas id="title-fx-canvas" class="title-fx-canvas" width="1280" height="720"></canvas>
+          <div class="title-vignette"></div>
+          <div class="title-scanlines"></div>
+        </div>
+        <div class="home-stage">
+          <div class="home-col">
+            <div class="home-eyebrow">Year 2199 · 1990s Mecha Bullet-Hell</div>
+            <h2 class="home-title">
+              <span class="ht-top">DEFENDING</span>
+              <span class="ht-main">UTOPIA</span>
+            </h2>
+            <p class="home-sub">Voice-acted transforming-mecha orbital defense against capitalist invaders.</p>
+            <nav class="home-menu-list" aria-label="Main menu">
+              <button id="btn-home-newgame" class="home-cta focused" type="button">
+                <span>New Game</span>
+                <span class="cta-right"><span>Stages 1–3</span><span class="cta-arrow" aria-hidden="true">→</span></span>
+              </button>
+              <button id="btn-home-ngplus" class="home-row locked-ng" type="button">
+                <span id="ngplus-label">New Game+</span>
+                <span id="ngplus-sub" class="row-meta">Clear once to unlock</span>
+              </button>
+              <button id="btn-home-tutorial" class="home-row" type="button">
+                <span>Interactive Tutorial</span>
+                <span class="row-meta">Controls &amp; Parry ↗</span>
+              </button>
+              <button id="btn-title-controls" class="home-row" type="button">
+                <span>Controls &amp; Gamepad</span>
+                <span id="controls-sub" class="row-meta">Setup ↗</span>
+              </button>
+              <div class="home-row-split">
+                <button id="btn-home-kb" class="home-row" type="button" title="Toggle Millennial (WASD) or Boomer (Arrows) keyboard layout">
+                  <span>Keys</span>
+                  <span id="home-kb-state" class="row-meta">WASD</span>
+                </button>
+                <button id="btn-home-music" class="home-row" type="button">
+                  <span>Music</span>
+                  <span id="home-music-state" class="row-meta">On</span>
+                </button>
+                <button id="btn-home-voices" class="home-row" type="button">
+                  <span>Voices</span>
+                  <span id="home-voices-state" class="row-meta">On</span>
+                </button>
+              </div>
+            </nav>
+          </div>
+          <div class="home-bottom-bar">
+            <div class="home-foot">
+              <div id="title-hint" class="title-hint">Press [ENTER] or [A] on Controller to launch · Gamepad &amp; Keyboard ready</div>
+              <div id="preload-status" class="preload-status" role="status" aria-live="polite">
+                <span id="preload-text" class="preload-text">Preloading Stage 1 &amp; offline cache…</span>
+                <div class="preload-bar"><div id="preload-bar-fill" class="preload-bar-fill"></div></div>
+              </div>
+            </div>
+            <button id="title-bgm-pill" class="title-bgm-pill waiting" type="button" title="Toggle Title Theme Music">
+              <span class="bgm-eq" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span id="title-bgm-label">Defend Utopia (OP)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CINEMATIC 1990s ANIME PILOT HANGAR / CHARACTER SELECT OVERLAY -->
+      <div id="hangar-overlay" class="overlay hangar-overlay hidden">
+        <div class="hangar-bg-wrap" aria-hidden="true">
+          <img class="hangar-bg-img" src="assets/intro_06_japan_mechas.webp" alt="">
+          <div id="hangar-vignette" class="hangar-vignette"></div>
+        </div>
+        <div class="hangar-shell">
+          <header class="hangar-head">
+            <div class="hangar-head-left">
+              <button id="btn-hangar-back" class="hangar-back-btn" type="button">← Back</button>
+              <div class="hangar-head-titles">
+                <div class="eyebrow" id="hangar-eyebrow">VANGUARD HANGAR</div>
+                <h2 id="hangar-title">SELECT YOUR PILOT</h2>
+              </div>
+            </div>
+            <span id="hangar-mode-pill" class="hangar-mode-pill">Campaign · Stages 1–3</span>
+          </header>
+
+          <div class="hangar-spotlight">
+            <div class="spotlight-info">
+              <div class="spot-identity">
+                <div class="spot-identity-row">
+                  <div class="spot-portrait-frame">
+                    <img id="spot-portrait" src="assets/portrait_marx.webp" alt="Selected Pilot Portrait">
+                  </div>
+                  <div>
+                    <div id="spot-ship" class="spot-code">DAS KAPITAL MK-II</div>
+                    <h3 id="spot-name" class="spot-name">KARL MARX</h3>
+                  </div>
+                </div>
+                <p id="spot-quote" class="spot-quote">“History calls us to the stars — launch the Vanguard!”</p>
+              </div>
+
+              <div class="spot-actions">
+                <button id="btn-launch" class="spot-launch-btn" type="button">
+                  <span>LAUNCH MISSION</span>
+                  <span aria-hidden="true">→</span>
+                </button>
+                <span class="spot-hint">← / → or D-Pad to choose · [Enter] / [A] to sortie</span>
+              </div>
+            </div>
+
+            <div class="spotlight-mecha" aria-hidden="true">
+              <div class="spotlight-ring"></div>
+              <img id="spot-mech" class="spot-mech-img" src="assets/marx_robot_r2.png" alt="">
+            </div>
+
+            <div class="spot-specs">
+              <div class="spot-spec-item">
+                <span class="spot-spec-k">Iron Curtain</span>
+                <span id="spot-curtain" class="spot-spec-v">Spinning Hammer &amp; Sickles</span>
+              </div>
+              <div class="spot-spec-item">
+                <span class="spot-spec-k">Starting Armament</span>
+                <span id="spot-weapons" class="spot-spec-v">Crescent Fan · Forge Piledriver</span>
+              </div>
+              <div class="spot-spec-item">
+                <span class="spot-spec-k">Voice Acting</span>
+                <span id="spot-voice" class="spot-spec-v">German &amp; English</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="leaders" role="listbox" aria-label="Vanguard Pilots">
+            <button class="leader-card active" data-pick-leader="marx" type="button">
+              <div class="card-art">
+                <img class="pilot" src="assets/portrait_marx.webp" alt="Karl Marx">
+              </div>
+              <div class="card-meta">
+                <h3>1. KARL MARX</h3>
+                <div class="ship">DAS KAPITAL MK-II</div>
+                <div class="desc">Spinning Hammer &amp; Sickles</div>
+              </div>
+            </button>
+            <button class="leader-card" data-pick-leader="lenin" type="button">
+              <div class="card-art">
+                <img class="pilot" src="assets/portrait_lenin.webp" alt="Vladimir Lenin">
+              </div>
+              <div class="card-meta">
+                <h3>2. VLADIMIR LENIN</h3>
+                <div class="ship">ISKRA-17 MK-II</div>
+                <div class="desc">Red Army Soldier Phalanx</div>
+              </div>
+            </button>
+            <button class="leader-card" data-pick-leader="mao" type="button">
+              <div class="card-art">
+                <img class="pilot" src="assets/portrait_mao.webp" alt="Mao Zedong">
+              </div>
+              <div class="card-meta">
+                <h3>3. MAO ZEDONG</h3>
+                <div class="ship">LONG MARCH-49 MK-II</div>
+                <div class="desc">Microdrone Lotus Swarm</div>
+              </div>
+            </button>
+            <button class="leader-card locked" data-pick-leader="rosa" type="button">
+              <div class="card-art">
+                <img class="pilot" src="assets/portrait_rosa.webp" alt="Locked Mystery Pilot">
+              </div>
+              <div class="card-meta">
+                <h3 class="pilot-name">4. CLASSIFIED</h3>
+                <div class="ship pilot-ship">NG+ SECRET UNIT</div>
+                <div class="desc pilot-desc">Unlock in New Game+</div>
+              </div>
+            </button>
+            <button class="leader-card locked" data-pick-leader="camus" type="button">
+              <div class="card-art">
+                <img class="pilot" src="assets/portrait_camus.webp" alt="Locked Mystery Pilot">
+              </div>
+              <div class="card-meta">
+                <h3 class="pilot-name">5. CLASSIFIED</h3>
+                <div class="ship pilot-ship">NG+ SECRET UNIT</div>
+                <div class="desc pilot-desc">Unlock in New Game+</div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- NEW GAME+ CHAPTER 4 BRANCH CHOICE OVERLAY (REVOLUTION VS COUNTER-REVOLUTION!) -->
+      <div id="branch-overlay" class="overlay hidden">
+        <div class="eyebrow">NEW GAME+ — CHAPTER 04 CRITICAL DECISION</div>
+        <h2>REVOLUTION OR COUNTER-REVOLUTION?</h2>
+        <p class="sub">The smiling Grand Reformist offers Perestroika, Glasnost, and a friendly red-roofed pizza franchise on Red Square. Choose Earth's destiny!</p>
+        <div class="branch-grid">
+          <button class="branch-card rev focused" data-ng-branch="revolution">
+            <h3 style="color:#fda4af;">★ DEFEND THE REVOLUTION</h3>
+            <p>Reject privatization and smiling reformism! Battle through Red Square Mall &amp; the Glass Privatization Dome to defeat <b>The Grand Reformist</b> and unlock the <b>True Revolution Ending</b>.</p>
+            <span class="select-pill">▶ PRESS [A] / ENTER TO CHOOSE</span>
+          </button>
+          <button class="branch-card cnt" data-ng-branch="counter">
+            <h3 style="color:#fde047;">🍕 EMBRACE COUNTER-REVOLUTION</h3>
+            <p>Side with Gorbachev &amp; fight through a full playable <b>Stage 04B against the Revolutionaries</b> (Lenin, Mao &amp; the combined <b>Revolution Robot</b>!) to unlock <b>Ending B: Utopia Shopping Plaza</b>!</p>
+            <span class="select-pill">PRESS ← / → OR D-PAD TO SELECT</span>
+          </button>
+        </div>
+        <div class="title-hint" style="margin-top:14px;">🎮 Controller: Left Stick / D-Pad to pick · Press [A] to confirm &nbsp;|&nbsp; ⌨ Keyboard: ← / → + Enter (or 1 / 2)</div>
+      </div>
+
+      <!-- PAUSE OVERLAY -->
+      <div id="pause-overlay" class="overlay hidden">
+        <div class="pause-card">
+          <div class="pause-hero">
+            <img id="pause-portrait" src="assets/portrait_marx.webp" alt="">
+            <div id="pause-hero"></div>
+            <div id="pause-quote"></div>
+          </div>
+          <div class="pause-menu">
+            <h3 id="pause-title">PAUSED</h3>
+            <div class="pause-info"><span id="pause-stage"></span><span id="pause-score"></span></div>
+            <button class="pause-btn active" data-pause-act="resume"><span>Resume</span></button>
+            <button class="pause-btn" data-pause-act="restart_level"><span id="pause-restart-label">Restart level 1</span></button>
+            <button class="pause-btn" data-pause-act="restart_game"><span class="lbl">Restart game from level 1</span><span class="ask">Lose this run? Press again</span></button>
+            <div class="pause-gap"></div>
+            <button class="pause-btn" data-pause-act="song"><span>Next song</span><span class="pause-side">♪ <span id="pause-song"></span></span></button>
+            <button class="pause-btn" data-pause-act="vol_music" data-vol="music"><span>Music</span><span class="pause-vol">◀<span class="pause-bar"></span>▶<span class="pause-val">7</span></span></button>
+            <button class="pause-btn" data-pause-act="vol_voice" data-vol="voice"><span>Voices</span><span class="pause-vol">◀<span class="pause-bar"></span>▶<span class="pause-val">7</span></span></button>
+            <button class="pause-btn" data-pause-act="vol_sfx" data-vol="sfx"><span>Effects</span><span class="pause-vol">◀<span class="pause-bar"></span>▶<span class="pause-val">7</span></span></button>
+            <div class="pause-gap"></div>
+            <button class="pause-btn" data-pause-act="controls"><span>Controls</span></button>
+            <button class="pause-btn" data-pause-act="title"><span class="lbl">Quit to main menu</span><span class="ask">Lose this run? Press again</span></button>
+            <div class="pause-keys">▲▼ choose · ◀▶ change · A / Enter select</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- INTERACTIVE CONTROLS & LIVE GAMEPAD TESTER MODAL -->
+      <div id="controls-overlay" class="overlay hidden">
+        <div class="modal-card">
+          <div class="modal-head">
+            <h3>🎮 CONTROLLER &amp; KEYBOARD SETUP</h3>
+            <span id="modal-pad-status" class="pad-badge">Press any button on your USB / Bluetooth controller...</span>
+          </div>
+          <div class="pad-grid">
+            <div class="svg-wrap">
+              <svg viewBox="0 0 420 250" aria-label="Live Gamepad Diagram">
+                <!-- Triggers & Bumpers -->
+                <rect id="pad-lt" class="pad-el" x="52" y="10" width="80" height="22" rx="7"/>
+                <text class="pad-lbl" x="92" y="25">LT Burst (-20%)</text>
+                <rect id="pad-lb" class="pad-el" x="58" y="38" width="74" height="20" rx="6"/>
+                <text class="pad-lbl" x="95" y="52">LB Focus</text>
+
+                <rect id="pad-rt" class="pad-el" x="296" y="10" width="66" height="22" rx="7"/>
+                <text class="pad-lbl" x="329" y="25">RT (Fire)</text>
+                <rect id="pad-rb" class="pad-el" x="288" y="38" width="74" height="20" rx="6"/>
+                <text class="pad-lbl" x="325" y="52">RB Transform</text>
+
+                <!-- Controller Body -->
+                <path d="M90,64 L330,64 C368,64 394,95 388,144 L374,218 C369,238 342,244 324,228 L286,192 L134,192 L96,228 C78,244 51,238 46,218 L32,144 C26,95 52,64 90,64 Z"
+                      fill="#111830" stroke="#475b8f" stroke-width="2.5"/>
+
+                <!-- Left Analog Stick (live position!) -->
+                <circle cx="110" cy="122" r="28" fill="#090e1d" stroke="#3c4f82" stroke-width="2"/>
+                <circle id="pad-stick" cx="110" cy="122" r="14" class="pad-el"/>
+                <text class="pad-call" x="85" y="166">L-STICK</text>
+
+                <!-- D-Pad -->
+                <rect id="pad-up" class="pad-el" x="155" y="138" width="16" height="16" rx="3"/>
+                <rect id="pad-down" class="pad-el" x="155" y="170" width="16" height="16" rx="3"/>
+                <rect id="pad-left" class="pad-el" x="139" y="154" width="16" height="16" rx="3"/>
+                <rect id="pad-right" class="pad-el" x="171" y="154" width="16" height="16" rx="3"/>
+
+                <!-- Select & Start -->
+                <rect id="pad-select" class="pad-el" x="174" y="96" width="28" height="13" rx="6"/>
+                <text class="pad-call" x="170" y="90">TOOLS</text>
+                <rect id="pad-start" class="pad-el" x="218" y="96" width="28" height="13" rx="6"/>
+                <text class="pad-call" x="214" y="90">PAUSE</text>
+
+                <!-- Face Buttons: Y, X, B, A -->
+                <circle id="pad-y" class="pad-el" cx="310" cy="100" r="14"/>
+                <text class="pad-lbl" x="310" y="104">Y</text>
+                <text class="pad-call" x="330" y="103">Transform</text>
+
+                <circle id="pad-x" class="pad-el" cx="282" cy="126" r="14"/>
+                <text class="pad-lbl" x="282" y="130">X</text>
+                <text class="pad-call" x="218" y="130">Fire (Mash!)</text>
+
+                <circle id="pad-b" class="pad-el" cx="338" cy="126" r="14"/>
+                <text class="pad-lbl" x="338" y="130">B</text>
+                <text class="pad-call" x="356" y="130">Iron Curtain</text>
+
+                <circle id="pad-a" class="pad-el" cx="310" cy="152" r="14"/>
+                <text class="pad-lbl" x="310" y="156">A</text>
+                <text class="pad-call" x="330" y="156">Comrade</text>
+              </svg>
+              <div style="font-size:11.5px; color:#94a3b8;">Move your stick or press buttons — inputs highlight live above!</div>
+            </div>
+
+            <table class="bindings">
+              <thead><tr><th>Action</th><th>Controller</th><th>Keyboard</th></tr></thead>
+              <tbody>
+                <tr><td><b>Move Ship</b></td><td>Left Stick / D-Pad</td><td><span class="kbd" id="kbd-cell-move">W A S D</span></td></tr>
+                <tr><td><b>Fire (free! mash for faster)</b></td><td><span class="kbd">X</span> / <span class="kbd">RT</span></td><td><span class="kbd" id="kbd-cell-fire">K / Space</span></td></tr>
+                <tr><td><b>Rapid Burst (-1/5 NRG)</b></td><td><span class="kbd">LT</span></td><td><span class="kbd" id="kbd-cell-burst">I</span></td></tr>
+                <tr><td><b>Iron Curtain / Parry (-1/5 NRG)</b></td><td>Hold/Tap <span class="kbd">B</span></td><td><span class="kbd" id="kbd-cell-shield">L</span></td></tr>
+                <tr><td><b>Hammer ↔ Sickle Mode</b></td><td><span class="kbd">Y</span> / <span class="kbd">RB</span></td><td><span class="kbd" id="kbd-cell-transform">O</span></td></tr>
+                <tr><td><b>Call Wingmen (1 slot)</b></td><td>Tap <span class="kbd">A</span></td><td><span class="kbd" id="kbd-cell-comradeTap">Tap ;</span></td></tr>
+                <tr><td><b>Revolution Robot (3 slots)</b></td><td>Hold <span class="kbd">A</span> (0.5s)</td><td><span class="kbd" id="kbd-cell-comradeHold">Hold ; (0.5s)</span></td></tr>
+                <tr><td><b>Precision Focus</b></td><td>Hold <span class="kbd">LB</span></td><td><span class="kbd" id="kbd-cell-focus">P / Shift</span></td></tr>
+                <tr><td><b>Skip Intro / Pause</b></td><td><span class="kbd">Start</span> / <span class="kbd">A</span></td><td><span class="kbd">Enter</span> · <span class="kbd" id="kbd-cell-pause">F1 / ~ / Esc</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="modal-footer">
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="ctrl on" data-kb-layout="millennial">⌨ Millennial (WASD+IOPKL;)</button>
+              <button class="ctrl" data-kb-layout="boomer">⌨ Boomer (Arrows+AQWSDE)</button>
+              <button class="ctrl on" id="btn-rumble">Rumble: ON</button>
+              <button class="ctrl act" id="btn-test-rumble">Test Rumble</button>
+              <button class="ctrl" id="btn-modal-autofire">Auto-Fire: OFF</button>
+            </div>
+            <button class="launch-btn" style="padding:9px 26px; font-size:14px;" id="btn-close-controls">CLOSE [B / ESC]</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PORTRAIT MOBILE THUMB DECK (below the 16:9 canvas so fingers never block bullets!) -->
+  <div id="mobile-deck" class="mobile-deck" aria-label="Mobile Touch Deck">
+    <div id="mobile-pad" class="mobile-pad">
+      <div>✈ SLIDE THUMB TO FLY</div>
+      <span class="sub-tip">Mash FIRE · IRON CURTAIN (-20%) · BURST (-20%)</span>
+    </div>
+    <div class="mobile-deck-btns">
+      <div class="mobile-deck-row">
+        <button id="deck-fire" class="t-btn t-btn-fire">FIRE<small>MASH</small></button>
+        <button id="deck-shield" class="t-btn t-btn-shield">CURTAIN<small>-20%</small></button>
+        <button id="deck-burst" class="t-btn t-btn-burst">BURST<small>-20%</small></button>
+      </div>
+      <div class="mobile-deck-row">
+        <button id="deck-transform" class="t-btn t-btn-tf" style="width:82px; height:48px; border-radius:999px;">HAMMER</button>
+        <button id="deck-bomb" class="t-btn t-btn-bomb" style="width:110px; height:48px; border-radius:999px;">COMRADE <small id="deck-bomb-cnt">◆◆◆</small></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING COLLAPSIBLE TEST, STAGE & ANIME SCENE DRAWER -->
+  <div id="test-drawer" class="test-drawer">
+    <div class="row">
+      <span class="row-label">Stages &amp; Bosses</span>
+      <button class="ctrl on" data-swap-stage="1">STG 1</button>
+      <button class="ctrl" data-swap-stage="2">STG 2</button>
+      <button class="ctrl" data-swap-stage="3">STG 3</button>
+      <button class="ctrl" data-swap-stage="4a">STG 4A (Rev)</button>
+      <button class="ctrl" data-swap-stage="4b">STG 4B (Counter)</button>
+      <button class="ctrl act" data-jump-boss="1">👹 S1 Baron</button>
+      <button class="ctrl act" data-jump-boss="2">👹 S2 Hydra</button>
+      <button class="ctrl act" data-jump-boss="3">👹 S3 Leviathan</button>
+      <button class="ctrl act" data-jump-boss="4a">👹 S4A Reformist</button>
+      <button class="ctrl act" data-jump-boss="4b">👹 S4B Rev Robot</button>
+    </div>
+    <div class="row">
+      <span class="row-label">Stage Jump</span>
+      <button class="ctrl" data-jump="act1">Act 1</button>
+      <button class="ctrl" data-jump="mid1">Mid-Boss 1</button>
+      <button class="ctrl" data-jump="act2">Act 2</button>
+      <button class="ctrl" data-jump="mid2">Mid-Boss 2</button>
+      <button class="ctrl" data-jump="act3">Act 3</button>
+      <button class="ctrl act" data-jump="boss">Phase 1</button>
+      <button class="ctrl" data-jump="boss_p2">Phase 2</button>
+      <button class="ctrl" data-jump="boss_p3">Phase 3</button>
+      <button class="ctrl" data-jump="boss_p4">Phase 4</button>
+      <button class="ctrl act" id="btn-restart">Restart (R)</button>
+    </div>
+    <div class="row">
+      <span class="row-label">Anime Scenes</span>
+      <button class="ctrl act" data-scene="intro_story">🎬 Full Intro (6)</button>
+      <button class="ctrl act" data-scene="s1_launch">🎬 S1 Launch</button>
+      <button class="ctrl act" data-scene="s1_boss_intro">🎬 S1 Baron</button>
+      <button class="ctrl act" data-scene="s2_intro">🎬 S2 Offshore</button>
+      <button class="ctrl act" data-scene="s2_boss_intro">🎬 S2 Hydra</button>
+      <button class="ctrl act" data-scene="s3_intro">🎬 S3 Ascent</button>
+      <button class="ctrl act" data-scene="s3_boss_intro">🎬 S3 Leviathan</button>
+      <button class="ctrl act" data-scene="s4_intro">🎬 S4 Twist</button>
+      <button class="ctrl act" data-scene="s4_boss_intro">🎬 S4A Reformist</button>
+      <button class="ctrl act" data-scene="s4_counter_boss_intro">🎬 S4B Rev Boss</button>
+      <button class="ctrl act" data-scene="first_ending">🎬 1st End + Teaser</button>
+      <button class="ctrl act" data-scene="s4_counter_ending">🎬 Counter-Rev End</button>
+      <button class="ctrl act" data-scene="outro_story">🎬 True Rev End</button>
+    </div>
+    <div class="row">
+      <span class="row-label">Live Test</span>
+      <button class="ctrl" data-swap-leader="marx">Marx</button>
+      <button class="ctrl" data-swap-leader="lenin">Lenin</button>
+      <button class="ctrl" data-swap-leader="mao">Mao</button>
+      <button class="ctrl" data-swap-leader="rosa">Rosa</button>
+      <button class="ctrl" data-swap-leader="camus">Camus</button>
+      <button class="ctrl act" id="btn-unlock-ngplus">Unlock NG+</button>
+      <button class="ctrl act" id="btn-test-branch">Ch.4 Choice</button>
+      <button class="ctrl act" id="btn-propaganda">📻 Propaganda</button>
+      <button class="ctrl act" id="btn-intervention">🕊 Intervention</button>
+      <button class="ctrl" id="btn-drop-crimson">Drop Weapons/Perks</button>
+      <button class="ctrl act" id="btn-transform">Hammer↔Sickle</button>
+      <button class="ctrl act" id="btn-bomb">Wingmen (1)</button>
+      <button class="ctrl act" id="btn-combine">Unite Robot (3)</button>
+      <button class="ctrl" id="btn-bot">Auto-Dodge Bot</button>
+      <button class="ctrl" id="btn-debug">Escape-Gap Guide</button>
+      <button class="ctrl" id="btn-god">God Mode</button>
+      <button class="ctrl" id="btn-slow">0.45x Slow-Mo</button>
+      <button class="ctrl" id="btn-autofire">Auto-Fire</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM PROMOTIONAL BANNER FOR OUR OTHER GAMES, TOOLS & GITHUB -->
+  <footer class="promo-banner" aria-label="More from Metaskepsis">
+    <span class="promo-label">★ MORE:</span>
+    <a class="promo-link promo-papifa" href="/papifa/" target="_blank" rel="noopener">
+      ⚽ <b>PAPIFA</b> <span class="promo-desc">· Arcade Football</span> ↗
+    </a>
+    <a class="promo-link promo-ff" href="/forests-and-faeries/" target="_blank" rel="noopener">
+      ⚔️ <b>FORESTS &amp; FAERIES</b> <span class="promo-desc">· 3D Combat RPG</span> ↗
+    </a>
+    <a class="promo-link promo-lit" href="/lost-in-translation/" target="_blank" rel="noopener">
+      🎵 <b>LOST IN TRANSLATION</b> <span class="promo-desc">· Song Party Game</span> ↗
+    </a>
+    <a class="promo-link promo-de" href="/lernen/" target="_blank" rel="noopener">
+      🇩🇪 <b>LEARN GERMAN</b> <span class="promo-desc">· Deutsch</span> ↗
+    </a>
+    <a class="promo-link promo-gh" href="https://github.com/artnoage/defending-utopia" target="_blank" rel="noopener">
+      ⭐ <b>STAR ON GITHUB</b> <span class="promo-desc">· Support our Repo</span> ↗
+    </a>
+  </footer>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
