@@ -171,6 +171,9 @@ export const SICKLE_WEAPONS = {
 };
 
 // Crimsonland-style Perks with REAL Tradeoffs & countdown timers (apart from weapon swaps!)
+/** Comrade tokens the player can hold (a run starts with 3; uniting costs 3). */
+export const MAX_COMRADES = 4;
+
 export const CRIMSON_PERKS = {
   heavy_anvil: {
     id: "heavy_anvil",

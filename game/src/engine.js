@@ -28,6 +28,7 @@ import {
   PLAYER_MARGIN_Y,
   SICKLE_WEAPONS,
   STAGES,
+  MAX_COMRADES,
 } from "./constants.js";
 import {
   emitAimedFan,
@@ -93,7 +94,6 @@ export class GameEngine {
     this.zoneIndex = 0;
     this.zoneBlend = 0;
     this.banner = null;
-    this.cutin = null;
     this.radioComm = null;
     this.barkCooldown = 2.0;
     this.shieldBlocksSinceBark = 0;
@@ -286,18 +286,15 @@ export class GameEngine {
     this.banner = { text, sub, timer: duration, duration, color };
   }
 
-  triggerCutin(title, duration = 1.15) {
-    this.cutin = { leaderId: this.leaderId, title, timer: duration, duration };
-  }
-
   triggerRadio(key, duration = 3.8, detail = null) {
     this.radioComm = { key, leaderId: this.leaderId, timer: duration, duration };
     this.emitEvent("radio", { key, leaderId: this.leaderId, detail });
   }
 
-  /** Hero one-liner. `force` skips the cooldown (perks), but never talks over story radio. */
+  /** Hero one-liner. `force` skips the cooldown (perks), and may replace another hero line, but never story radio. */
   triggerBark(key, duration = 3.6, { detail = null, force = false } = {}) {
-    if (this.radioComm || (this.barkCooldown > 0 && !force)) return;
+    const heroTalking = this.radioComm?.key === "hero";
+    if ((this.radioComm && !(force && heroTalking)) || (this.barkCooldown > 0 && !force)) return;
     this.barkCooldown = 8.5;
     this.triggerRadio(key, duration, detail);
   }
@@ -1452,10 +1449,6 @@ export class GameEngine {
       this.banner.timer -= dt;
       if (this.banner.timer <= 0) this.banner = null;
     }
-    if (this.cutin) {
-      this.cutin.timer -= dt;
-      if (this.cutin.timer <= 0) this.cutin = null;
-    }
     if (this.radioComm) {
       this.radioComm.timer -= dt;
       if (this.radioComm.timer <= 0) this.radioComm = null;
@@ -1578,7 +1571,7 @@ export class GameEngine {
       this.emitEvent("transform", { toRobot: p.targetForm === 1, leader: this.leaderId });
       this.spawnParticles(p.x, p.y, L.glow, 20, 230);
       if (p.targetForm === 1) {
-        this.triggerCutin(`${L.name} — HAMMER MODE!`, 0.92);
+        this.addPopup(p.x, p.y - 42, "HAMMER MODE · SMASH", "#fbbf24", 0.9);
       } else {
         this.addPopup(p.x, p.y - 42, "SICKLE MODE · SWEEP", "#38f2ff", 0.9);
       }
@@ -1835,7 +1828,7 @@ export class GameEngine {
     const pool = ["marx", "lenin", "mao", "rosa", "camus"].filter((id) => id !== this.leaderId);
     const others = pool.slice(0, 2);
     const names = others.map((id) => id.toUpperCase()).join(" & ");
-    this.triggerCutin(`COMRADES ${names} — SCRAMBLE!`, 1.25);
+    this.addPopup(p.x, p.y - 42, `${names} JOIN YOU!`, "#fde047", 1.2);
     this.emitEvent("wingmen", { leader: this.leaderId, others });
     // Trigger upgraded mode-specific Comrade bonus if unlocked via pickups!
     if (p.morph < 0.5 && p.sickleComrade === "propaganda") {
@@ -3894,8 +3887,8 @@ export class GameEngine {
       }
       if (dist <= pk.r + 34) {
         if (pk.kind === "bomb") {
-          p.bombs = Math.min(5, p.bombs + 1);
-          this.showBanner("COMRADE STAR +1!", "Tap Comrade for Wingmen · Hold (3) for Revolution Robot!", 1.8, "#fbbf24");
+          p.bombs = Math.min(MAX_COMRADES, p.bombs + 1);
+          this.showBanner(p.bombs === MAX_COMRADES ? "COMRADES FULL: 4 OF 4!" : "COMRADE STAR +1!", "Tap Comrade for Wingmen · Hold (3) for Revolution Robot!", 1.8, "#fbbf24");
           this.addPopup(p.x, p.y - 34, "COMRADE STAR +1!", "#fbbf24", 1.05);
         } else if (pk.kind === "hammer_weapon") {
           const order = Object.keys(HAMMER_WEAPONS);

@@ -5,7 +5,7 @@
  * Hazards are large objects (anchor, pizza, cash drawer ...) kept in engine.hazards.
  * Touching one costs a life; touching it with the Iron Curtain up parries it.
  */
-import { ARENA_H, ARENA_W, PLAYER_HITBOX_R } from "./constants.js";
+import { ARENA_H, ARENA_W, MAX_COMRADES, PLAYER_HITBOX_R } from "./constants.js";
 import { emitAimedFan, emitGappedRing } from "./patterns.js";
 
 export const PARRY_WINDOW = 0.26; // seconds after a shield press that count as a PERFECT parry
@@ -151,7 +151,7 @@ export function registerParry(g, x, y, { label = "PARRIED!", points = 2000, colo
       e.hp -= e.isBoss ? e.maxHp * 0.025 : e.isMidBoss ? e.maxHp * 0.06 : 400;
       e.hitFlash = 0.2;
     }
-    p.bombs = Math.max(p.bombs, Math.min(5, p.bombs + 1));
+    p.bombs = Math.min(MAX_COMRADES, p.bombs + 1);
     g.blasts.push({ x: p.x, y: p.y, age: 0, dur: 0.9, r: 1300, color: "#ef4444", kind: "wave" });
     g.showBanner("SOLIDARITY WAVE!", "Parry gauge full: bullets cleared, +1 Comrade", 1.8, "#fb7185");
     g.emitEvent("solidarity_wave");

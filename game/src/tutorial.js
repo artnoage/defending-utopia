@@ -39,7 +39,6 @@ function clearArena(engine, { x = 220, y = ARENA_H * 0.5, bombs = 3, morph = 0 }
   engine.activeBomb = null;
   engine.convertedAllies = [];
   engine.banner = null;
-  engine.cutin = null;
   engine.mode = "playing";
   engine.godMode = true; // Tutorial is stress-free: player never loses a life!
   engine.stageTime = 0;

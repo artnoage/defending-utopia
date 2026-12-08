@@ -9,7 +9,7 @@
  *     Lenin Orator Lightning Lances, Mao 16-Funnel Sunburst Laser Barrage) + score-star vacuum!
  */
 
-import { ARENA_H, ARENA_W, CRIMSON_PERKS, HAMMER_WEAPONS, MAX_POWER_LEVEL, MIN_ESCAPE_GAP_PX, PLAYER_HITBOX_R, PLAYER_MARGIN_Y, SICKLE_WEAPONS } from "./constants.js";
+import { ARENA_H, ARENA_W, CRIMSON_PERKS, HAMMER_WEAPONS, MAX_COMRADES, MAX_POWER_LEVEL, MIN_ESCAPE_GAP_PX, PLAYER_HITBOX_R, PLAYER_MARGIN_Y, SICKLE_WEAPONS } from "./constants.js";
 import {
   drawAttackPose,
   drawBlasts,
@@ -133,11 +133,6 @@ export class GameRenderer {
       mid_voucher: `${this.assetBase}/mid_voucher.png`,
       mid_franchise: `${this.assetBase}/mid_franchise.png`,
       baron_sheet: `${this.assetBase}/baron_spritesheet_8f.png`,
-      cutin_marx: `${this.assetBase}/cutin_marx.webp`,
-      cutin_lenin: `${this.assetBase}/cutin_lenin.webp`,
-      cutin_mao: `${this.assetBase}/cutin_mao.webp`,
-      cutin_rosa: `${this.assetBase}/cutin_rosa.webp`,
-      cutin_camus: `${this.assetBase}/cutin_camus.webp`,
       portrait_marx: `${this.assetBase}/portrait_marx.webp`,
       portrait_lenin: `${this.assetBase}/portrait_lenin.webp`,
       portrait_mao: `${this.assetBase}/portrait_mao.webp`,
@@ -256,9 +251,8 @@ export class GameRenderer {
     this._drawPopups(ctx, state);
     if (!this.assets.bg_s1z1_0) this._drawForegroundGirders(ctx, state);
     if (showDebug) this._drawDebugOverlay(ctx, state);
-    this._drawCutin(ctx, state);
     this._drawRadioComm(ctx, state);
-    this._drawSubtitle(ctx, state);
+    this._drawSongToast(ctx);
     this._drawHUD(ctx, state);
     this._drawBanner(ctx, state);
     if (inGattaiVideo) this._drawRevolutionRobot(ctx, state);
@@ -2049,7 +2043,11 @@ export class GameRenderer {
     const by = ARENA_H - boxH - 22;
 
     ctx.save();
-    ctx.globalAlpha = k * 0.96;
+    // See-through while the player flies behind it, so it never hides bullets
+    const p = state.player;
+    const behind = p.x < bx + boxW + 60 && p.y > by - 60;
+    this._radioFade = (this._radioFade ?? 1) + ((behind ? 0.3 : 1) - (this._radioFade ?? 1)) * 0.15;
+    ctx.globalAlpha = k * 0.96 * this._radioFade;
     ctx.fillStyle = "rgba(8, 12, 26, 0.90)";
     ctx.strokeStyle = data.speaker.color;
     ctx.lineWidth = 2;
@@ -2091,29 +2089,11 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  /** Set by main.js: subtitle = hero one-liner {name, color, text, until}, songToast = {title, until} (ms clock). */
-  _drawSubtitle(ctx, state) {
+  /** Set by main.js when a new battle song starts: songToast = {title, until} (ms clock). */
+  _drawSongToast(ctx) {
     const now = performance.now();
-    const sub = this.subtitle;
     ctx.save();
     ctx.textBaseline = "middle";
-    if (sub && now < sub.until) {
-      ctx.globalAlpha = Math.min(1, (sub.until - now) / 250);
-      ctx.font = "italic 700 17px system-ui, sans-serif";
-      const tag = `${sub.name}: `;
-      const tagW = ctx.measureText(tag).width;
-      const w = tagW + ctx.measureText(sub.text).width + 28;
-      const left = state.radioComm ? 500 : 0; // keep clear of the radio box
-      const x = Math.max(left + 4, (left + ARENA_W - w) / 2);
-      const y = ARENA_H - 34;
-      ctx.fillStyle = "rgba(6, 9, 20, 0.72)";
-      ctx.fillRect(x, y - 16, w, 32);
-      ctx.fillStyle = sub.color;
-      ctx.fillRect(x, y - 16, 4, 32);
-      ctx.fillText(tag, x + 14, y + 1);
-      ctx.fillStyle = "#f8fafc";
-      ctx.fillText(sub.text, x + 14 + tagW, y + 1);
-    }
     const song = this.songToast;
     if (song && now < song.until) {
       ctx.globalAlpha = Math.min(1, (song.until - now) / 500) * 0.9;
@@ -2335,72 +2315,6 @@ export class GameRenderer {
     }
   }
 
-  _drawCutin(ctx, state) {
-    const c = state.cutin;
-    if (!c) return;
-    const port = this.assets[`portrait_${c.leaderId}`] || this.assets[`cutin_${c.leaderId}`];
-    if (!port) return;
-    const t = 1 - c.timer / c.duration;
-    let alpha = 1;
-    let slideX = 0;
-    if (t < 0.14) {
-      const k = t / 0.14; slideX = -(1 - k) * 140; alpha = k;
-    } else if (t > 0.78) {
-      const k = (t - 0.78) / 0.22; slideX = -k * 120; alpha = 1 - k;
-    }
-
-    // Compact, non-blocking top-left anime callout card (keeps 92%+ of the battlefield & bullets completely clear!)
-    const cardX = 16 + slideX;
-    const cardY = (state.player?.perks?.length > 0) ? 98 : 74;
-    const cardW = 368;
-    const cardH = 58;
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.90;
-
-    // Angled sleek HUD card with translucent glass fill
-    ctx.beginPath();
-    ctx.moveTo(cardX, cardY);
-    ctx.lineTo(cardX + cardW, cardY);
-    ctx.lineTo(cardX + cardW - 14, cardY + cardH);
-    ctx.lineTo(cardX, cardY + cardH);
-    ctx.closePath();
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = "rgba(12, 10, 24, 0.80)";
-    ctx.fillRect(cardX, cardY, cardW, cardH);
-
-    // Crisp portrait/cut-in thumbnail inset on the left side of the card
-    if (port && port.complete && port.naturalWidth > 0) {
-      ctx.drawImage(port, cardX + 2, cardY + 2, 54, 54);
-    }
-    const grad = ctx.createLinearGradient(cardX + 54, 0, cardX + cardW, 0);
-    grad.addColorStop(0, "rgba(234, 181, 56, 0.16)");
-    grad.addColorStop(1, "rgba(12, 10, 24, 0)");
-    ctx.fillStyle = grad;
-    ctx.fillRect(cardX + 54, cardY, cardW - 54, cardH);
-    ctx.restore();
-
-    // Thin gold top/left accent stroke
-    ctx.strokeStyle = "rgba(250, 204, 21, 0.82)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cardX, cardY);
-    ctx.lineTo(cardX + cardW, cardY);
-    ctx.lineTo(cardX + cardW - 14, cardY + cardH);
-    ctx.lineTo(cardX, cardY + cardH);
-    ctx.closePath();
-    ctx.stroke();
-
-    ctx.fillStyle = "#fde047";
-    ctx.font = "900 10px system-ui, sans-serif";
-    ctx.fillText("COMRADE CALLOUT", cardX + 66, cardY + 20);
-
-    ctx.fillStyle = "#fff7e0";
-    ctx.font = "italic 900 17px system-ui, sans-serif";
-    ctx.fillText(c.title, cardX + 66, cardY + 43, cardW - 86);
-    ctx.restore();
-  }
-
   _drawDebugOverlay(ctx, state) {
     const gapPx = measureMaxVerticalEscapeGap(state, state.player.x);
     ctx.save();
@@ -2589,34 +2503,30 @@ export class GameRenderer {
       ctx.fillText(`+${livesCount - 4}`, colAX + 54 + 4 * 19 - 5, ly + 21);
     }
 
-    // Row 2: COMRADES (3 beveled golden diamond gems + pulsing UNITE glow at 3/3!)
+    // Row 2: COMRADES (one golden gem per slot; pulsing UNITE glow from 3 up)
     const bombsCount = Math.max(0, p.bombs);
     const uniteReady = bombsCount >= 3;
     const unitePulse = uniteReady ? 0.5 + 0.5 * Math.sin(state.tick * 0.22) : 0;
     ctx.font = "900 9px system-ui, sans-serif";
     ctx.fillStyle = uniteReady ? "#fde047" : "#eab538";
     ctx.fillText("COMRADE", colAX, ly + 44);
-    for (let i = 0; i < 3; i++) {
-      const gx = colAX + 60 + i * 21;
+    for (let i = 0; i < MAX_COMRADES; i++) {
+      const gx = colAX + 59 + i * 16.5;
       const gy = ly + 40;
       if (i < bombsCount && uniteReady) {
         ctx.save();
         ctx.shadowColor = "#fde047";
         ctx.shadowBlur = 7 + unitePulse * 6;
-        this._drawHudGem(ctx, gx, gy, 7.8, true, unitePulse);
+        this._drawHudGem(ctx, gx, gy, 7.4, true, unitePulse);
         ctx.restore();
       } else {
-        this._drawHudGem(ctx, gx, gy, 7.4, i < bombsCount, 0);
+        this._drawHudGem(ctx, gx, gy, 7, i < bombsCount, 0);
       }
     }
     if (uniteReady) {
       ctx.fillStyle = `rgba(254, 240, 138, ${(0.72 + unitePulse * 0.28).toFixed(2)})`;
       ctx.font = "italic 900 8.5px system-ui, sans-serif";
-      ctx.fillText("UNITE!", colAX + 116, ly + 43.5);
-    } else if (bombsCount > 3) {
-      ctx.fillStyle = "#fde047";
-      ctx.font = "900 10px system-ui, sans-serif";
-      ctx.fillText(`+${bombsCount - 3}`, colAX + 118, ly + 44);
+      ctx.fillText("UNITE!", colAX + 118, ly + 43.5);
     }
 
     // Subtle vertical cockpit divider #2

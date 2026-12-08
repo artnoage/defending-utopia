@@ -398,7 +398,6 @@ export function bootGame() {
     const branch = engine.ngPlusBranch;
     clearAllHeldInputs();
     audio.stopVoice();
-    renderer.subtitle = null;
     if (stageIdx === 1) engine.ngPlusBranch = "revolution";
     engine.reset(engine.leaderId, 1917, stageIdx, null, engine.ngPlus);
     if (stageIdx === 4) engine.setNgPlusBranch(branch);
@@ -678,21 +677,21 @@ export function bootGame() {
 
   const lineSeconds = (text) => 1.3 + text.length / 15;
 
-  /** Say a one-liner out loud with a subtitle. Returns false when someone else is talking and `interrupt` is off. */
+  /** Hero one-liner: voice plus the communication box (the only place where heroes "speak" in battle). */
   function heroSay(kind, leaderId, { interrupt = true } = {}) {
-    if (!interrupt && audio._voiceSpeaking) return false;
+    if (!interrupt && (audio._voiceSpeaking || engine.radioComm)) return false;
     const l = pickHeroLine(kind, leaderId);
     if (!l) return false;
+    const duration = lineSeconds(l.text);
+    engine.radioComm = { key: "hero", kind, leaderId, timer: duration, duration, line: { ...l, speaker: SPEAKERS[l.speakerId] } };
     audio.playVoice(l.voiceId, { interrupt: true });
-    const spk = SPEAKERS[l.speakerId];
-    renderer.subtitle = { name: spk.name, color: spk.color, text: l.text, until: performance.now() + lineSeconds(l.text) * 1000 };
     return true;
   }
   // Quips for things that happen all the time: only when nobody is talking, and not too often
   let lastQuipAt = -Infinity;
   function heroQuip(kind, leaderId, gapSec) {
     const now = performance.now();
-    if (tutorial.active || engine.radioComm || now - lastQuipAt < gapSec * 1000) return;
+    if (tutorial.active || now - lastQuipAt < gapSec * 1000) return;
     if (heroSay(kind, leaderId, { interrupt: false })) lastQuipAt = now;
   }
 
@@ -702,8 +701,7 @@ export function bootGame() {
     for (const ev of events) {
       if (ev.type === "transform") {
         gamepad.rumble(0.28, 0.55, 130);
-        const curVid = audio._currentVoiceId || "";
-        const canCutOldTransform = /^(cry|hx)_(transform|plane)_/.test(curVid);
+        const canCutOldTransform = /^(transform|plane)$/.test(engine.radioComm?.kind || "");
         heroSay(ev.toRobot ? "transform" : "plane", ev.leader, { interrupt: canCutOldTransform });
       } else if (ev.type === "bomb") {
         gamepad.rumble(0.90, 0.72, 420);
@@ -758,7 +756,6 @@ export function bootGame() {
             engine.radioComm.timer = engine.radioComm.duration = Math.max(engine.radioComm.duration, lineSeconds(rc.text));
           }
         }
-        renderer.subtitle = null;
         if (rc?.voiceId) audio.playVoice(rc.voiceId, { interrupt: true });
       } else if (ev.type === "stage_clear") {
         audio.playEvents([{ type: "victory" }]);
