@@ -103,7 +103,7 @@ export class GameEngine {
     const startPower = carry
       ? Math.max(carry.power, Math.min(MAX_POWER_LEVEL, this.stageIndex))
       : 1; // Humble LV.1 start on fresh run!
-    const startLives = carry ? Math.max(1, Math.min(5, carry.lives)) : 4;
+    const startLives = carry ? Math.max(1, Math.min(5, carry.lives)) : 3;
     const startBombs = carry ? Math.max(3, carry.bombs) : 3;
 
     const { defaultHammer, defaultSickle } = this._getDefaultWeapons(this.leaderId);
