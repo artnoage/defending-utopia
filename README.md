@@ -7,7 +7,7 @@ A satirical 1990s-anime bullet hell. It is the year 2199, Earth has achieved ful
 - Four levels, each with its own enemies and mid-boss specials, and a New Game+ with two paths
 - Spaceplane and giant-robot forms, shield parries, perks and summoned comrades
 - Gamepad, keyboard and touch
-- More than 20 songs in eleven languages, and several hundred voiced lines
+- More than 20 songs in nine languages, and several hundred voiced lines
 
 The game is free. **The best way to support it is to ⭐ star this repo.**
 

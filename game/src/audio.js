@@ -125,10 +125,10 @@ const BGM_FILES = {
 // Battle music: every song sits in a shuffle bag, so nothing repeats until the whole bag has played.
 const STAGE_SONGS = [
   "bgm_stage1.mp3", "bgm_stage1b.mp3", "bgm_stage2.mp3", "bgm_stage2b.mp3", "bgm_stage3.mp3", "bgm_stage3b.mp3",
-  "bgm_formular.mp3", "bgm_ochered.mp3", "bgm_hagane.mp3", "bgm_paeop.mp3", "bgm_fotia.mp3", "bgm_feierabend.mp3", "bgm_molot.mp3", "bgm_zhilaohu.mp3", "bgm_sisyphe.mp3",
-  "bgm_mancia.mp3", "bgm_denplirono.mp3", "bgm_strajk.mp3",
+  "bgm_formular.mp3", "bgm_ochered.mp3", "bgm_hagane.mp3", "bgm_paeop.mp3", "bgm_feierabend.mp3", "bgm_molot.mp3", "bgm_zhilaohu.mp3", "bgm_sisyphe.mp3",
+  "bgm_strajk.mp3",
 ];
-const BOSS_SONGS = ["bgm_boss.mp3", "bgm_pecunia.mp3", "bgm_surplus.mp3", "bgm_formular.mp3", "bgm_hagane.mp3", "bgm_paeop.mp3", "bgm_fotia.mp3", "bgm_molot.mp3", "bgm_stage3b.mp3"];
+const BOSS_SONGS = ["bgm_boss.mp3", "bgm_pecunia.mp3", "bgm_surplus.mp3", "bgm_formular.mp3", "bgm_hagane.mp3", "bgm_paeop.mp3", "bgm_molot.mp3", "bgm_stage3b.mp3"];
 const BGM_PLAYLISTS = {
   title: ["bgm_title.mp3"],
   stage: STAGE_SONGS, stage1: STAGE_SONGS, stage2: STAGE_SONGS, stage3: STAGE_SONGS, stage4: STAGE_SONGS,
@@ -154,14 +154,11 @@ export const SONG_TITLES = {
   "bgm_ochered.mp3": "Get in the Queue! (Russia)",
   "bgm_hagane.mp3": "Fist of Steel (Japan)",
   "bgm_paeop.mp3": "Paeop! Strike! (Korea)",
-  "bgm_fotia.mp3": "Fotia! (Greece)",
   "bgm_feierabend.mp3": "Feierabend (Germany)",
   "bgm_molot.mp3": "Molot! (Russia)",
   "bgm_zhilaohu.mp3": "Paper Tiger Dumplings (China)",
   "bgm_sisyphe.mp3": "Allez Sisyphe! (France)",
   "bgm_surplus.mp3": "Surplus Value (Nine Chairs)",
-  "bgm_mancia.mp3": "Niente Mancia! (Italy)",
-  "bgm_denplirono.mp3": "Den Plirono! (Greece)",
   "bgm_strajk.mp3": "Strajk! (Poland)",
   "bgm_pecunia.mp3": "Pecunia Non Olet (Rome)",
 };
