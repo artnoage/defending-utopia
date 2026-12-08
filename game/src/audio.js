@@ -126,7 +126,6 @@ const BGM_FILES = {
 const STAGE_SONGS = [
   "bgm_stage1.mp3", "bgm_stage1b.mp3", "bgm_stage2.mp3", "bgm_stage2b.mp3", "bgm_stage3.mp3", "bgm_stage3b.mp3",
   "bgm_formular.mp3", "bgm_ochered.mp3", "bgm_hagane.mp3", "bgm_paeop.mp3", "bgm_feierabend.mp3", "bgm_molot.mp3", "bgm_zhilaohu.mp3", "bgm_sisyphe.mp3",
-  "bgm_strajk.mp3",
 ];
 const BOSS_SONGS = ["bgm_boss.mp3", "bgm_pecunia.mp3", "bgm_surplus.mp3", "bgm_formular.mp3", "bgm_hagane.mp3", "bgm_paeop.mp3", "bgm_molot.mp3", "bgm_stage3b.mp3"];
 const BGM_PLAYLISTS = {
@@ -159,7 +158,6 @@ export const SONG_TITLES = {
   "bgm_zhilaohu.mp3": "Paper Tiger Dumplings (China)",
   "bgm_sisyphe.mp3": "Allez Sisyphe! (France)",
   "bgm_surplus.mp3": "Surplus Value (Nine Chairs)",
-  "bgm_strajk.mp3": "Strajk! (Poland)",
   "bgm_pecunia.mp3": "Pecunia Non Olet (Rome)",
 };
 
