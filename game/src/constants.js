@@ -117,6 +117,26 @@ export const LEADERS = {
     planeJets: [[-44, -14], [-44, 14]],
     robotJets: [[-22, 46], [8, 46]],
   },
+  trotsky: {
+    id: "trotsky",
+    name: "LEON TROTSKY",
+    shipName: "PERMANENT-40 MK-II",
+    unlockable: true,
+    accent: "#dc2626",
+    glow: "#f87171",
+    thrusterColor: "#ef4444",
+    thrusterCore: "#fee2e2",
+    planeSpeed: 405,
+    robotSpeed: 275,
+    focusSpeed: 172,
+    planeFireRate: 0.135,
+    robotFireRate: 0.125,
+    bombName: "THE REVOLUTION BETRAYED",
+    planeDesc: "Armoured-train Sickle volleys + red-star spread",
+    robotDesc: "Heavy Red Army Hammer cannon + permanent barrage",
+    planeJets: [[-44, -12], [-44, 12]],
+    robotJets: [[-22, 46], [8, 46]],
+  },
 };
 
 // Crimsonland-style dynamic weapon roster:

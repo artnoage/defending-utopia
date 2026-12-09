@@ -26,13 +26,77 @@ import { enemySetKey } from "./specials.js";
 import { getRadioComm } from "./story.js";
 
 const BULLET_PALETTE = {
-  lime: { outer: "rgba(45, 255, 115, 0.48)", mid: "#2eff7b", core: "#f0fff4" },
-  gold: { outer: "rgba(255, 196, 36, 0.48)", mid: "#ffc824", core: "#fffce6" },
-  magenta: { outer: "rgba(255, 45, 138, 0.50)", mid: "#ff2e8c", core: "#ffeef6" },
-  cyan: { outer: "rgba(45, 232, 255, 0.48)", mid: "#36ecff", core: "#f0fdff" },
+  lime:    { outer: "rgba(75, 227, 196, 0.34)", mid: "#4be3c4", core: "#f6fffb", ink: "#1c1430" },
+  gold:    { outer: "rgba(255, 212, 71, 0.36)", mid: "#ffd447", core: "#fffdf0", ink: "#1c1430" },
+  magenta: { outer: "rgba(255, 90, 128, 0.38)", mid: "#ff5a82", core: "#fff2f6", ink: "#1c1430" },
+  cyan:    { outer: "rgba(86, 220, 255, 0.36)", mid: "#56dcff", core: "#f4fdff", ink: "#1c1430" },
+};
+
+const ORBITALS = {
+  ink: "#1c1430",
+  inkSoft: "#2d214a",
+  cream: "#f4ecd6",
+  creamShade: "#dfd1b2",
+  creamHi: "#fffaf0",
+  crt: "#1a132e",
+  crtDeep: "#120d22",
+  coral: "#ff5a4f",
+  amber: "#ff9e2c",
+  butter: "#ffe066",
+  mint: "#4be3c4",
+  sakura: "#ff6ca8",
+  sky: "#56dcff",
 };
 
 const HAND_LEFT_FRAMES = [0, 1, 2, 3, 4, 3, 7];
+
+// Orbitals look: flat cel shots (base, one hard shade, a flat translucent halo for readability)
+const CEL_INK = "#1c1430";
+const CEL_CREAM = "#fff3dc";
+const CEL_SHOT = {
+  lime: { base: "#6fe39a", shade: "#2f9e6e", halo: "rgba(111, 227, 154, 0.22)" },
+  gold: { base: "#ffcc55", shade: "#d98a2b", halo: "rgba(255, 204, 85, 0.24)" },
+  magenta: { base: "#ff6fae", shade: "#c2367a", halo: "rgba(255, 111, 174, 0.24)" },
+  cyan: { base: "#6fdcff", shade: "#2f8fc4", halo: "rgba(111, 220, 255, 0.22)" },
+};
+
+/** Art look: "orbitals" (80s anime cels, assets/orbitals/) or "classic". ?look=classic sets it and is remembered. */
+export const ART_LOOK = (() => {
+  try {
+    const q = new URLSearchParams(window.location.search).get("look");
+    if (q === "classic" || q === "orbitals") localStorage.setItem("du_look", q);
+    return localStorage.getItem("du_look") === "classic" ? "classic" : "orbitals";
+  } catch { return "orbitals"; }
+})();
+
+/** Stage background set: "cel" (assets/orbitals/) or "soft" (assets/bg-soft/). ?bg=soft sets it and is remembered. */
+export const BG_SET = (() => {
+  try {
+    const q = new URLSearchParams(window.location.search).get("bg");
+    if (q === "cel" || q === "soft") localStorage.setItem("du_bgset", q);
+    return localStorage.getItem("du_bgset") === "soft" ? "soft" : "cel";
+  } catch { return "cel"; }
+})();
+
+/** Film grain tiles for the Orbitals look (made once). */
+function makeGrain(n = 4, size = 256) {
+  if (typeof document === "undefined") return [];
+  return Array.from({ length: n }, (_, k) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const g = c.getContext("2d");
+    const img = g.createImageData(size, size);
+    let s = 1234567 + k * 7919;
+    for (let i = 0; i < img.data.length; i += 4) {
+      s = (s * 1103515245 + 12345) & 0x7fffffff;
+      const v = 128 + ((s >> 8) % 96) - 48;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    return c;
+  });
+}
 
 export class GameRenderer {
   constructor(canvas, assetBase = null) {
@@ -47,13 +111,154 @@ export class GameRenderer {
       : "local";
     this.assets = {};
     this.ready = false;
+    this.look = ART_LOOK;
+    this._grain = null;
     this.stars = Array.from({ length: 95 }, (_, i) => ({
       x: (i * 197) % ARENA_W,
       y: (i * 131 + 43) % ARENA_H,
       s: 1 + (i % 3),
       spd: 35 + (i % 5) * 32,
       alpha: 0.22 + (i % 5) * 0.14,
+      twinkle: i * 1.7,
     }));
+    this._filmReady = false;
+    this._halationCanvas = null;
+    this._halationCtx = null;
+    this._grainCanvas = null;
+  }
+
+  _ensureOrbitalsFilmBuffers() {
+    if (this._filmReady || typeof document === "undefined") return;
+    this._filmReady = true;
+    try {
+      // Quarter-res optical halation buffer (warm 1980s 35mm celluloid bloom)
+      const hc = document.createElement("canvas");
+      hc.width = 320;
+      hc.height = 180;
+      this._halationCanvas = hc;
+      this._halationCtx = hc.getContext("2d");
+
+      // Pre-baked 160x160 35mm analog film grain tile (shifted on 12fps anime twos)
+      const gc = document.createElement("canvas");
+      gc.width = 160;
+      gc.height = 160;
+      const gctx = gc.getContext("2d");
+      const img = gctx.createImageData(160, 160);
+      const d = img.data;
+      let seed = 19880416;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      for (let i = 0; i < d.length; i += 4) {
+        const r = rand();
+        if (r > 0.78) {
+          // Warm cream celluloid highlight grain
+          d[i] = 255; d[i + 1] = 242; d[i + 2] = 216; d[i + 3] = Math.floor((r - 0.78) * 140);
+        } else if (r < 0.22) {
+          // Soft plum shadow grain
+          d[i] = 32; d[i + 1] = 20; d[i + 2] = 54; d[i + 3] = Math.floor((0.22 - r) * 150);
+        } else {
+          d[i + 3] = 0;
+        }
+      }
+      gctx.putImageData(img, 0, 0);
+      this._grainCanvas = gc;
+    } catch {}
+  }
+
+  /** Signature 1980s 4-point optical lens star glint (Orbitals / Studio Massket sparkle) */
+  _drawCelStarFlare(ctx, cx, cy, r, color = ORBITALS.butter, core = "#fffdf5", rot = 0) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (rot) ctx.rotate(rot);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    const inner = r * 0.22;
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const rad = i % 2 === 0 ? r : inner;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /**
+   * 1980s 35mm Analog Film Pass (Orbitals look):
+   *   1. Warm coral-amber optical halation (quarter-res blurred bright pass in screen blend)
+   *   2. Delicate 12fps-stepped 35mm film grain (animated "on twos")
+   *   3. Warm vintage plum corner vignette + hairline scanline sheen (readability-first!)
+   */
+  _applyOrbitalsFilmPass(ctx, tick = 0) {
+    this._ensureOrbitalsFilmBuffers();
+    const celTick = Math.floor(tick / 5); // 12 FPS vintage film cadence
+    ctx.save();
+
+    // 1. Warm 1980s optical halation glow (screen-blended quarter-res coral/cream bloom)
+    if (this._halationCanvas && this._halationCtx && this.canvas) {
+      const hctx = this._halationCtx;
+      hctx.clearRect(0, 0, 320, 180);
+      hctx.globalCompositeOperation = "source-over";
+      hctx.globalAlpha = 1;
+      hctx.filter = "brightness(1.08) saturate(1.22)";
+      hctx.drawImage(this.canvas, 0, 0, 320, 180);
+      hctx.filter = "none";
+      // Warm coral-peach celluloid halation tint
+      hctx.globalCompositeOperation = "source-atop";
+      hctx.fillStyle = "rgba(255, 138, 101, 0.24)";
+      hctx.fillRect(0, 0, 320, 180);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = 0.17;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(this._halationCanvas, 0, 0, ARENA_W, ARENA_H);
+      ctx.restore();
+    }
+
+    // 2. Stepped 12fps 35mm analog film grain
+    if (this._grainCanvas) {
+      const ox = (celTick * 53) % 160;
+      const oy = (celTick * 37) % 160;
+      ctx.save();
+      ctx.globalAlpha = 0.32;
+      const pat = ctx.createPattern(this._grainCanvas, "repeat");
+      if (pat) {
+        ctx.translate(-ox, -oy);
+        ctx.fillStyle = pat;
+        ctx.fillRect(ox, oy, ARENA_W + 160, ARENA_H + 160);
+      }
+      ctx.restore();
+    }
+
+    // 3. Soft warm-plum 35mm lens vignette (never pure black!)
+    if (!this._orbitalsVig) {
+      const vg = ctx.createRadialGradient(
+        ARENA_W * 0.5, ARENA_H * 0.5, ARENA_H * 0.42,
+        ARENA_W * 0.5, ARENA_H * 0.5, ARENA_W * 0.68
+      );
+      vg.addColorStop(0, "rgba(28, 20, 48, 0)");
+      vg.addColorStop(0.78, "rgba(28, 20, 48, 0.08)");
+      vg.addColorStop(1, "rgba(28, 20, 48, 0.34)");
+      this._orbitalsVig = vg;
+    }
+    ctx.fillStyle = this._orbitalsVig;
+    ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+
+    // Subtle analog CRT scanline micro-texture (delicate, zero blur)
+    ctx.fillStyle = "rgba(28, 20, 48, 0.045)";
+    for (let y = 0; y < ARENA_H; y += 4) {
+      ctx.fillRect(0, y, ARENA_W, 1);
+    }
+
+    ctx.restore();
   }
 
   async _fetchBlobWithRetry(url, cache, retries = 4) {
@@ -105,6 +310,7 @@ export class GameRenderer {
       mao_sheet: `${this.assetBase}/mao_2d_spritesheet_8f.png`,
       rosa_sheet: `${this.assetBase}/rosa_2d_spritesheet_8f.png`,
       camus_sheet: `${this.assetBase}/camus_2d_spritesheet_8f.png`,
+      trotsky_sheet: `${this.assetBase}/trotsky_2d_spritesheet_8f.png`,
       marx_robot: `${this.assetBase}/marx_robot_r2.png`,
       lenin_robot: `${this.assetBase}/lenin_robot_r2.png`,
       mao_robot: `${this.assetBase}/mao_robot_r2.png`,
@@ -137,6 +343,7 @@ export class GameRenderer {
       portrait_lenin: `${this.assetBase}/portrait_lenin.webp`,
       portrait_mao: `${this.assetBase}/portrait_mao.webp`,
       portrait_rosa: `${this.assetBase}/portrait_rosa.webp`,
+      portrait_trotsky: `${this.assetBase}/portrait_trotsky.webp`,
       portrait_camus: `${this.assetBase}/portrait_camus.webp`,
       portrait_baron: `${this.assetBase}/portrait_baron.webp`,
       portrait_hydra: `${this.assetBase}/portrait_hydra.webp`,
@@ -170,6 +377,29 @@ export class GameRenderer {
       outro_02_epilogue: `${this.assetBase}/outro_02_epilogue.webp`,
       ...stageArtManifest(this.assetBase),
     };
+    // Orbitals look: every file that has a restyled copy is loaded from assets/orbitals/ instead
+    if (this.look === "orbitals") {
+      try {
+        const res = await fetch(`${this.assetBase}/orbitals/list.json`, { cache: "no-cache" });
+        const files = new Set(res.ok ? await res.json() : []);
+        for (const [key, url] of Object.entries(manifest)) {
+          const file = url.slice(this.assetBase.length + 1);
+          if (files.has(file)) manifest[key] = `${this.assetBase}/orbitals/${file}`;
+        }
+        if (!files.size) this.look = "classic";
+      } catch { this.look = "classic"; }
+    }
+    // The Soft set replaces every stage background it has a copy of
+    if (BG_SET === "soft") {
+      try {
+        const res = await fetch(`${this.assetBase}/bg-soft/list.json`, { cache: "no-cache" });
+        const files = new Set(res.ok ? await res.json() : []);
+        for (const [key, url] of Object.entries(manifest)) {
+          const file = url.split("/").pop();
+          if (key.startsWith("bg_") && files.has(file)) manifest[key] = `${this.assetBase}/bg-soft/${file}`;
+        }
+      } catch {}
+    }
     const entries = Object.entries(manifest);
     const total = entries.length;
     let loaded = 0;
@@ -218,6 +448,7 @@ export class GameRenderer {
   }
 
   render(state, { showDebug = false, focusHeld = false } = {}) {
+    if (state.currentSquad) this._squadRobot(state.leaderId, state.currentSquad()); // fetch this stage's robot early
     const ctx = this.ctx;
     ctx.save();
 
@@ -257,6 +488,38 @@ export class GameRenderer {
     this._drawBanner(ctx, state);
     if (inGattaiVideo) this._drawRevolutionRobot(ctx, state);
 
+    ctx.restore();
+    if (this.look === "orbitals") this._applyOrbitalsFilmPass(ctx, state.tick);
+  }
+
+  /** 80s anime film over the battle (not the HUD): navy blacks, warm/cool cel grade, vignette, grain at 12 fps. */
+  _drawFilmLook(ctx, state) {
+    const W = ARENA_W, H = ARENA_H;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighten";
+    ctx.fillStyle = "rgb(16, 20, 44)";
+    ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.globalCompositeOperation = "soft-light";
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "rgba(70, 104, 190, 0.55)");
+    g.addColorStop(0.55, "rgba(120, 120, 150, 0.25)");
+    g.addColorStop(1, "rgba(236, 168, 120, 0.5)");
+    ctx.fillStyle = g;
+    ctx.fillRect(-20, -20, W + 40, H + 40);
+    ctx.globalCompositeOperation = "source-over";
+    const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, W * 0.72);
+    v.addColorStop(0, "rgba(8, 10, 28, 0)");
+    v.addColorStop(1, "rgba(8, 10, 28, 0.42)");
+    ctx.fillStyle = v;
+    ctx.fillRect(-20, -20, W + 40, H + 40);
+    if (!this._grain) this._grain = makeGrain();
+    const tile = this._grain[Math.floor(state.tick / 5) % this._grain.length];
+    if (tile) {
+      ctx.globalCompositeOperation = "overlay";
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = ctx.createPattern(tile, "repeat");
+      ctx.fillRect(-20, -20, W + 40, H + 40);
+    }
     ctx.restore();
   }
 
@@ -407,28 +670,32 @@ export class GameRenderer {
   }
 
   _drawDynamicThrusterFlame(ctx, x, y, len, width, outerCol, coreCol, angleRad = Math.PI) {
+    // 1980s Orbitals flat 2-tone hand-inked cel thruster tongue (crisp deep-plum ink contour!)
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angleRad);
-    // Outer soft flame cone
-    const grad = ctx.createLinearGradient(0, 0, len, 0);
-    grad.addColorStop(0, coreCol);
-    grad.addColorStop(0.45, outerCol);
-    grad.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = grad;
+    // Outer cel flame body with hand-inked deep-plum outline
+    ctx.fillStyle = outerCol;
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.lineWidth = 2.0;
+    ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo(0, -width * 0.6);
-    ctx.quadraticCurveTo(len * 0.55, -width * 0.35, len, 0);
-    ctx.quadraticCurveTo(len * 0.55, width * 0.35, 0, width * 0.6);
+    ctx.moveTo(0, -width * 0.54);
+    ctx.lineTo(len * 0.42, -width * 0.36);
+    ctx.lineTo(len * 0.34, -width * 0.16);
+    ctx.lineTo(len, 0);
+    ctx.lineTo(len * 0.34, width * 0.16);
+    ctx.lineTo(len * 0.42, width * 0.36);
+    ctx.lineTo(0, width * 0.54);
     ctx.closePath();
     ctx.fill();
-    // Bright white-hot inner plasma core
-    ctx.fillStyle = "#ffffff";
-    ctx.globalAlpha = 0.85;
+    ctx.stroke();
+    // Crisp flat inner warm-cream / butter-yellow cel core
+    ctx.fillStyle = coreCol || ORBITALS.creamHi;
     ctx.beginPath();
-    ctx.moveTo(0, -width * 0.25);
-    ctx.lineTo(len * 0.52, 0);
-    ctx.lineTo(0, width * 0.25);
+    ctx.moveTo(0, -width * 0.28);
+    ctx.lineTo(len * 0.58, 0);
+    ctx.lineTo(0, width * 0.28);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -445,8 +712,9 @@ export class GameRenderer {
     const blinking = p.invuln > 0 && Math.floor(state.tick / 3) % 2 === 0;
     const baseAlpha = blinking ? 0.55 : 1.0;
 
-    // Natural living flight bob + firing recoil kickback!
-    const bobY = Math.sin(p.hoverPhase) * (p.morph < 0.5 ? 2.6 : 4.2);
+    // Natural living flight bob stepped "on twos" (12fps vintage anime cadence) + firing recoil!
+    const celTick = Math.floor(state.tick / 5);
+    const bobY = Math.sin(Math.floor(p.hoverPhase * 2.4) / 2.4) * (p.morph < 0.5 ? 2.8 : 4.4);
     const drawX = p.x - p.recoil;
     const drawY = p.y + bobY;
 
@@ -459,18 +727,18 @@ export class GameRenderer {
     const drawSize = 114 + p.morph * 22;
     const tilt = p.bank * (0.16 * (1 - p.morph) + 0.06 * p.morph);
 
-    // LIVE FLICKERING PROCEDURAL AFTERBURNER PLUMES (reacts to boost/brake!)
-    const flicker = 0.82 + 0.34 * Math.sin(state.tick * 1.45) * Math.cos(state.tick * 0.9);
+    // LIVE STEPPED 12FPS CEL AFTERBURNER PLUMES (reacts to boost/brake!)
+    const flicker = 0.84 + 0.30 * Math.sin(celTick * 2.3) * Math.cos(celTick * 1.4);
     const boostScale = Math.max(0.55, 1.0 + p.thrust * 0.65);
     if (p.morph < 0.45) {
       for (const [jx, jy] of L.planeJets) {
         const len = (36 + p.power * 4) * boostScale * flicker;
-        this._drawDynamicThrusterFlame(ctx, drawX + jx, drawY + jy, len, 13 * boostScale, L.thrusterColor, L.thrusterCore, Math.PI + tilt * 0.5);
+        this._drawDynamicThrusterFlame(ctx, drawX + jx, drawY + jy, len, 13 * boostScale, ORBITALS.mint, ORBITALS.creamHi, Math.PI + tilt * 0.5);
       }
     } else if (p.morph > 0.55) {
       for (const [jx, jy] of L.robotJets) {
-        const len = 30 * (0.9 + 0.25 * Math.sin(state.tick * 1.3 + jx));
-        this._drawDynamicThrusterFlame(ctx, drawX + jx, drawY + jy, len, 11, L.thrusterColor, L.thrusterCore, Math.PI * 0.68);
+        const len = 30 * (0.88 + 0.26 * Math.sin(celTick * 2.1 + jx));
+        this._drawDynamicThrusterFlame(ctx, drawX + jx, drawY + jy, len, 11, ORBITALS.mint, ORBITALS.creamHi, Math.PI * 0.68);
       }
     }
 
@@ -497,19 +765,12 @@ export class GameRenderer {
       }
     }
 
-    // Crisp muzzle flash burst on every shot!
+    // Crisp 1980s 4-point optical cel star muzzle flash on every shot!
     if (p.muzzleFlash > 0) {
       const mf = p.muzzleFlash / 0.065;
       ctx.save();
-      ctx.globalAlpha = mf * 0.85;
-      ctx.fillStyle = L.glow;
-      ctx.beginPath();
-      ctx.arc(drawX + 46, drawY, 12 * mf, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(drawX + 48, drawY, 6 * mf, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = Math.min(1, mf * 0.95);
+      this._drawCelStarFlare(ctx, drawX + 48, drawY, 20 * mf, ORBITALS.butter, ORBITALS.creamHi, (celTick % 2) * 0.38);
       ctx.restore();
     }
 
@@ -755,6 +1016,29 @@ export class GameRenderer {
         ctx.beginPath(); ctx.arc(0, 0, 3.6, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
+    } else if (lid === "trotsky") {
+      // LEON TROTSKY: Fast-rotating ring of crimson five-pointed Red Army stars with steel rims!
+      const nStars = 7;
+      const spin = t * 1.5;
+      for (let i = 0; i < nStars; i++) {
+        const a = spin + (i * Math.PI * 2) / nStars;
+        ctx.save();
+        ctx.translate(p.x + Math.cos(a) * orbitR, p.y + Math.sin(a) * orbitR);
+        ctx.rotate(a + t * 2.2);
+        ctx.fillStyle = i % 2 === 0 ? "#dc2626" : "#f87171";
+        ctx.strokeStyle = "#1f2937";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const sa = (k * Math.PI) / 5 - Math.PI / 2;
+          const r = k % 2 === 0 ? 10 : 4.2;
+          if (k === 0) ctx.moveTo(Math.cos(sa) * r, Math.sin(sa) * r); else ctx.lineTo(Math.cos(sa) * r, Math.sin(sa) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     } else if (lid === "camus") {
       // ALBERT CAMUS: Orbiting Blazing Algerian Suns & Rolling Sisyphus Boulders!
       const nOrbs = 6;
@@ -919,6 +1203,21 @@ export class GameRenderer {
       ctx.fillText(w.leaderId.toUpperCase(), drawX, drawY - 40);
       ctx.restore();
     }
+  }
+
+  /** The combined robot of one squad: assets/squad/<leader>-<wing1>-<wing2>.webp (wingmen in SQUAD_ORDER).
+   *  Loaded on first use; the generic Revolution Robot stands in until it has arrived. */
+  _squadRobot(leader, others) {
+    if (!leader || !others || others.length !== 2) return this.assets.revolution_robot;
+    const id = `${leader}-${others[0]}-${others[1]}`;
+    this.squadImgs ||= new Map();
+    let img = this.squadImgs.get(id);
+    if (!img) {
+      img = new Image();
+      img.src = `${this.assetBase}/squad/${id}.webp`;
+      this.squadImgs.set(id, img);
+    }
+    return img.complete && img.naturalWidth > 0 ? img : this.assets.revolution_robot;
   }
 
   /** 3 Comrade Slots (Hold A/C): THE COMBINED REVOLUTION ROBOT + COLOSSAL RED COMMUNIST-SYMBOL HYPER-BEAM! */
@@ -1111,7 +1410,7 @@ export class GameRenderer {
         ctx.stroke();
         ctx.restore();
 
-        const img = this.assets.revolution_robot;
+        const img = this._squadRobot(state.leaderId, rr.others);
         if (img && img.complete && img.naturalWidth > 0) {
           ctx.save();
           ctx.shadowColor = "#fde047";
@@ -1230,7 +1529,7 @@ export class GameRenderer {
 
       const bob = Math.sin(state.tick * 0.25) * 4;
       const recoil = Math.sin(state.tick * 1.5) * 3;
-      const img = this.assets.revolution_robot;
+      const img = this._squadRobot(state.leaderId, rr.others);
       if (img && img.complete && img.naturalWidth > 0) {
         ctx.save();
         ctx.drawImage(img, p.x - 125 - recoil, p.y - 128 + bob, 256, 256);
@@ -1689,7 +1988,7 @@ export class GameRenderer {
         ctx.save();
         ctx.translate(e.x, e.y + bob);
         ctx.scale(-1, 1); // Towering Revolution Robot facing LEFT!
-        if (this.assets.revolution_robot) ctx.drawImage(this.assets.revolution_robot, -162, -162, 324, 324);
+        { const founders = this._squadRobot("marx", ["lenin", "mao"]); if (founders) ctx.drawImage(founders, -162, -162, 324, 324); }
         ctx.restore();
       } else if (e.kind === "reformist") {
         // Stage 4 Ultimate True Final Boss: THE GRAND REFORMIST (Perestroika Overlord + spinning 8-slice golden neon franchise mandala!)
@@ -1865,148 +2164,272 @@ export class GameRenderer {
   }
 
   _drawScoreStars(ctx, state) {
+    const celStep = Math.floor(state.tick / 5);
     for (const st of state.scoreStars) {
       ctx.save();
       ctx.translate(st.x, st.y);
-      ctx.rotate(st.age * 8);
-      ctx.fillStyle = "#fde047";
+      ctx.rotate(Math.floor(st.age * 12) * 0.65);
+      ctx.fillStyle = ORBITALS.butter;
+      ctx.strokeStyle = ORBITALS.ink;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       for (let i = 0; i < 8; i++) {
         const a = (i * Math.PI) / 4;
-        const r = i % 2 === 0 ? 9 : 3.5;
+        const r = i % 2 === 0 ? 10 : 3.6;
         if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
         else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
       }
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+      if ((celStep + Math.round(st.x)) % 3 === 0) {
+        ctx.fillStyle = ORBITALS.creamHi;
+        ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.restore();
     }
+  }
 
+  /** Orbitals look: enemy shots as flat 80s cels (ink outline, one shade, a cream highlight). Same sizes as before. */
+  _drawCelShot(ctx, b) {
+    const c = CEL_SHOT[b.color] || CEL_SHOT.lime;
+    const r = b.r;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = CEL_INK;
+    ctx.lineWidth = 2.4;
+    if (b.shape === "needle") {
+      ctx.rotate(Math.atan2(b.vy, b.vx));
+      ctx.fillStyle = c.halo;
+      ctx.beginPath(); ctx.ellipse(-r * 0.3, 0, r * 2.6, r * 1.25, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c.base;
+      ctx.beginPath();
+      ctx.moveTo(r * 2.2, 0); ctx.lineTo(-r * 1.6, -r * 0.95); ctx.lineTo(-r * 0.9, 0); ctx.lineTo(-r * 1.6, r * 0.95);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c.shade;
+      ctx.beginPath(); ctx.moveTo(r * 2.0, r * 0.08); ctx.lineTo(-r * 1.45, r * 0.85); ctx.lineTo(-r * 0.9, r * 0.08); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = CEL_CREAM;
+      ctx.beginPath(); ctx.ellipse(r * 0.35, -r * 0.18, r * 0.9, r * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (b.shape === "diamond") {
+      ctx.rotate(b.age * 5);
+      const d = r * 1.4;
+      ctx.fillStyle = c.halo;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.95, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c.base;
+      ctx.beginPath(); ctx.moveTo(0, -d); ctx.lineTo(d, 0); ctx.lineTo(0, d); ctx.lineTo(-d, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c.shade;
+      ctx.beginPath(); ctx.moveTo(d, 0); ctx.lineTo(0, d); ctx.lineTo(-d, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = CEL_INK; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-d, 0); ctx.lineTo(d, 0); ctx.stroke();
+      ctx.fillStyle = CEL_CREAM;
+      ctx.beginPath(); ctx.moveTo(0, -d * 0.62); ctx.lineTo(d * 0.3, -d * 0.2); ctx.lineTo(-d * 0.3, -d * 0.2); ctx.closePath(); ctx.fill();
+    } else if (b.shape === "coin") {
+      const spinW = Math.max(0.38, Math.abs(Math.cos(b.age * 8 + b.x * 0.02)));
+      ctx.fillStyle = CEL_SHOT.gold.halo;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2); ctx.fill();
+      ctx.scale(spinW, 1);
+      ctx.fillStyle = "#f2b53c";
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#c97a2a";
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.3, 0.15 * Math.PI, 0.95 * Math.PI); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = CEL_INK;
+      ctx.font = `900 ${Math.round(r * 1.45)}px system-ui, sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("$", 0, 0.5);
+    } else {
+      ctx.fillStyle = c.halo;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.95, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c.base;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c.shade;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.25, -0.1 * Math.PI, 0.9 * Math.PI); ctx.arc(-r * 0.22, -r * 0.22, r * 1.0, 0.9 * Math.PI, -0.1 * Math.PI, true); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = CEL_CREAM;
+      ctx.beginPath(); ctx.ellipse(-r * 0.4, -r * 0.45, r * 0.42, r * 0.26, -0.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
   }
 
   _drawPlayerBullets(ctx, state) {
+    if (this.look === "orbitals") {
+      // Flat cel bolts: ink outline, hero colour, cream core; no blur glow
+      ctx.save();
+      ctx.strokeStyle = CEL_INK;
+      ctx.lineWidth = 2;
+      for (const b of state.playerBullets) {
+        if (b.beam) {
+          ctx.fillStyle = b.color;
+          ctx.fillRect(b.x - 24, b.y - b.r * 0.55, 48, b.r * 1.1);
+          ctx.strokeRect(b.x - 24, b.y - b.r * 0.55, 48, b.r * 1.1);
+          ctx.fillStyle = CEL_CREAM;
+          ctx.fillRect(b.x - 20, b.y - b.r * 0.3, 40, b.r * 0.3);
+          continue;
+        }
+        const a = Math.atan2(b.vy, b.vx);
+        ctx.fillStyle = b.color;
+        ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r * 1.9, b.r * 0.8, a, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = CEL_CREAM;
+        ctx.beginPath(); ctx.ellipse(b.x + Math.cos(a) * b.r * 0.4, b.y + Math.sin(a) * b.r * 0.4 - b.r * 0.12, b.r * 0.95, b.r * 0.24, a, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
     for (const b of state.playerBullets) {
       ctx.save();
-      ctx.fillStyle = b.color;
+      ctx.strokeStyle = ORBITALS.ink;
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = "round";
       if (b.beam) {
-        ctx.shadowColor = b.color;
-        ctx.shadowBlur = 12;
-        ctx.fillRect(b.x - 24, b.y - b.r * 0.55, 48, b.r * 1.1);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(b.x - 20, b.y - b.r * 0.24, 40, b.r * 0.48);
-      } else {
-        ctx.shadowColor = b.color;
-        ctx.shadowBlur = 8;
+        const bx = b.x - 24, by = b.y - b.r * 0.56, bw = 48, bh = b.r * 1.12;
+        ctx.fillStyle = b.color;
         ctx.beginPath();
-        ctx.ellipse(b.x, b.y, b.r * 1.9, b.r * 0.72, Math.atan2(b.vy, b.vx), 0, Math.PI * 2);
+        ctx.roundRect(bx, by, bw, bh, bh * 0.45);
         ctx.fill();
-        ctx.fillStyle = "#ffffff";
+        ctx.stroke();
+        ctx.fillStyle = ORBITALS.creamHi;
         ctx.beginPath();
-        ctx.ellipse(b.x, b.y, b.r * 1.1, b.r * 0.36, Math.atan2(b.vy, b.vx), 0, Math.PI * 2);
+        ctx.roundRect(bx + 5, b.y - b.r * 0.24, bw - 10, b.r * 0.48, b.r * 0.22);
+        ctx.fill();
+      } else {
+        const ang = Math.atan2(b.vy, b.vx);
+        ctx.translate(b.x, b.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, b.r * 1.95, b.r * 0.78, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = ORBITALS.creamHi;
+        ctx.beginPath();
+        ctx.ellipse(b.r * 0.2, -b.r * 0.14, b.r * 0.95, b.r * 0.30, 0, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
-
   }
 
   _drawEnemyBullets(ctx, state) {
+    const cel = this.look === "orbitals";
+    const celTick = Math.floor(state.tick / 5);
     for (const b of state.enemyBullets) {
+      if (cel && !b.parryable) { this._drawCelShot(ctx, b); continue; }
       const pal = BULLET_PALETTE[b.color] || BULLET_PALETTE.lime;
       if (b.parryable) {
-        // Gleaming gold-and-cyan rotating PARRYABLE orb — unmistakably signals Iron Curtain Parry!
-        const pulse = 0.88 + 0.18 * Math.sin(state.tick * 0.45);
+        // 1980s OVA Gold-and-Mint Hand-Inked PARRYABLE Star Orb!
+        const pulse = 0.92 + 0.14 * Math.sin(celTick * 1.6);
         ctx.save();
         ctx.translate(b.x, b.y);
-        const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, b.r * 2.4 * pulse);
-        aura.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-        aura.addColorStop(0.4, "rgba(253, 224, 71, 0.82)");
-        aura.addColorStop(0.75, "rgba(56, 242, 255, 0.36)");
-        aura.addColorStop(1, "rgba(56, 242, 255, 0)");
-        ctx.fillStyle = aura;
-        ctx.beginPath(); ctx.arc(0, 0, b.r * 2.4 * pulse, 0, Math.PI * 2); ctx.fill();
+        // Outer cel ring glow
+        ctx.fillStyle = "rgba(255, 224, 102, 0.32)";
+        ctx.beginPath(); ctx.arc(0, 0, b.r * 2.1 * pulse, 0, Math.PI * 2); ctx.fill();
 
-        // Rotating gold diamond parry ring
+        // Stepped 12fps rotating cel gold parry ring with deep-plum backing
         ctx.save();
-        ctx.rotate(state.tick * 0.14);
-        ctx.strokeStyle = "#fde047";
-        ctx.lineWidth = 3;
-        const dr = b.r * 1.32;
-        ctx.setLineDash([b.r * 1.1, b.r * 0.55]);
-        ctx.beginPath(); ctx.arc(0, 0, dr * 1.3, 0, Math.PI * 2); ctx.stroke();
+        ctx.rotate(celTick * 0.55);
+        const dr = b.r * 1.55;
+        ctx.strokeStyle = ORBITALS.ink;
+        ctx.lineWidth = 5.5;
+        ctx.setLineDash([b.r * 1.0, b.r * 0.6]);
+        ctx.beginPath(); ctx.arc(0, 0, dr, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = ORBITALS.butter;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.arc(0, 0, dr, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
 
-        ctx.fillStyle = "#ffffff";
-        ctx.beginPath(); ctx.arc(0, 0, b.r * 0.65, 0, Math.PI * 2); ctx.fill();
+        // Hand-inked core orb + 4-point optical lens glint
+        ctx.fillStyle = ORBITALS.creamHi;
+        ctx.strokeStyle = ORBITALS.ink;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(0, 0, b.r * 0.72, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        this._drawCelStarFlare(ctx, 0, 0, b.r * 1.45, ORBITALS.butter, "#ffffff", (celTick % 2) * 0.4);
         ctx.translate(-b.x, -b.y);
         drawParryShotArt(ctx, this.assets, b, state);
         ctx.translate(b.x, b.y);
-        ctx.fillStyle = "#fde047";
+        // Chunky cream-and-plum PARRY stamp
         ctx.font = "900 10px system-ui, sans-serif";
         ctx.textAlign = "center";
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = ORBITALS.ink;
+        ctx.strokeText("PARRY", 0, -b.r - 16);
+        ctx.fillStyle = ORBITALS.butter;
         ctx.fillText("PARRY", 0, -b.r - 16);
         ctx.restore();
       } else if (b.shape === "coin") {
-        // Spinning golden Wall Street bullion coin!
-        const spinW = Math.max(0.38, Math.abs(Math.cos(b.age * 8 + b.x * 0.02)));
+        // Stepped spinning 1980s cel bullion coin with deep-plum ink contour!
+        const spinW = Math.max(0.40, Math.abs(Math.cos(Math.floor(b.age * 12) * 0.65 + b.x * 0.02)));
         ctx.save();
         ctx.translate(b.x, b.y);
         ctx.fillStyle = pal.outer;
-        ctx.beginPath(); ctx.arc(0, 0, b.r * 1.85, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, b.r * 1.65, 0, Math.PI * 2); ctx.fill();
         ctx.scale(spinW, 1);
-        ctx.fillStyle = "#f59e0b";
-        ctx.strokeStyle = "#fef08a";
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(0, 0, b.r * 1.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "#fffbeb";
-        ctx.font = `900 ${Math.round(b.r * 1.35)}px system-ui, sans-serif`;
+        ctx.fillStyle = ORBITALS.amber;
+        ctx.strokeStyle = ORBITALS.ink;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, 0, b.r * 1.28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Flat cel inner gold highlight rim
+        ctx.strokeStyle = ORBITALS.butter;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, b.r * 0.92, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = ORBITALS.creamHi;
+        ctx.font = `900 ${Math.round(b.r * 1.32)}px system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("$", 0, 0.5);
         ctx.restore();
       } else if (b.shape === "needle") {
-        // Sleek velocity-aligned arcade laser dart!
+        // Hand-inked 1980s OVA cel laser dart!
         const ang = Math.atan2(b.vy, b.vx);
         ctx.save();
         ctx.translate(b.x, b.y);
         ctx.rotate(ang);
         ctx.fillStyle = pal.outer;
-        ctx.beginPath(); ctx.ellipse(0, 0, b.r * 2.4, b.r * 1.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, 0, b.r * 2.15, b.r * 1.05, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = pal.mid;
+        ctx.strokeStyle = pal.ink || ORBITALS.ink;
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = "round";
         ctx.beginPath();
-        ctx.moveTo(b.r * 2.1, 0);
-        ctx.lineTo(-b.r * 1.6, -b.r * 0.85);
-        ctx.lineTo(-b.r * 0.9, 0);
-        ctx.lineTo(-b.r * 1.6, b.r * 0.85);
+        ctx.moveTo(b.r * 2.15, 0);
+        ctx.lineTo(-b.r * 1.55, -b.r * 0.90);
+        ctx.lineTo(-b.r * 0.85, 0);
+        ctx.lineTo(-b.r * 1.55, b.r * 0.90);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = pal.core;
-        ctx.beginPath(); ctx.ellipse(b.r * 0.2, 0, b.r * 0.95, b.r * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(b.r * 0.30, -b.r * 0.14, b.r * 0.85, b.r * 0.30, 0, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       } else if (b.shape === "diamond") {
-        // Emerald ticker-tape crystal diamond!
+        // Hand-inked 1980s cel crystal diamond (stepped 12fps spin)!
         ctx.save();
         ctx.translate(b.x, b.y);
-        ctx.rotate(b.age * 5);
+        ctx.rotate(Math.floor(b.age * 12) * 0.42);
         ctx.fillStyle = pal.outer;
-        ctx.beginPath(); ctx.arc(0, 0, b.r * 1.85, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, b.r * 1.65, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = pal.mid;
+        ctx.strokeStyle = pal.ink || ORBITALS.ink;
+        ctx.lineWidth = 2.2;
+        ctx.lineJoin = "round";
         ctx.beginPath();
-        ctx.moveTo(0, -b.r * 1.35); ctx.lineTo(b.r * 1.35, 0);
-        ctx.lineTo(0, b.r * 1.35); ctx.lineTo(-b.r * 1.35, 0);
+        ctx.moveTo(0, -b.r * 1.38); ctx.lineTo(b.r * 1.38, 0);
+        ctx.lineTo(0, b.r * 1.38); ctx.lineTo(-b.r * 1.38, 0);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = pal.core;
-        ctx.beginPath(); ctx.arc(0, 0, b.r * 0.52, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(-b.r * 0.22, -b.r * 0.22, b.r * 0.46, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       } else {
+        // Classic 1980s anime cel energy orb: soft halation halo + deep-plum 2.2px ink contour + flat cel body + off-center cream highlight!
         ctx.fillStyle = pal.outer;
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.95, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.72, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = pal.mid;
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.18, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = pal.ink || ORBITALS.ink;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = pal.core;
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.62, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(b.x - b.r * 0.26, b.y - b.r * 0.26, b.r * 0.46, 0, Math.PI * 2); ctx.fill();
       }
     }
   }
@@ -2037,55 +2460,72 @@ export class GameRenderer {
     const enter = Math.min(1, elapsed / 0.22);
     const exit = Math.min(1, rc.timer / 0.25);
     const k = Math.min(enter, exit);
-    const boxW = 470;
-    const boxH = 92;
-    const bx = 22 - (1 - k) * 90;
-    const by = ARENA_H - boxH - 22;
+    const boxW = 486;
+    const boxH = 98;
+    const bx = 20 - (1 - k) * 90;
+    const by = ARENA_H - boxH - 20;
+    const celTick = Math.floor(state.tick / 5);
 
     ctx.save();
     // See-through while the player flies behind it, so it never hides bullets
     const p = state.player;
     const behind = p.x < bx + boxW + 60 && p.y > by - 60;
     this._radioFade = (this._radioFade ?? 1) + ((behind ? 0.3 : 1) - (this._radioFade ?? 1)) * 0.15;
-    ctx.globalAlpha = k * 0.96 * this._radioFade;
-    ctx.fillStyle = "rgba(8, 12, 26, 0.90)";
-    ctx.strokeStyle = data.speaker.color;
-    ctx.lineWidth = 2;
-    ctx.fillRect(bx, by, boxW, boxH);
-    ctx.strokeRect(bx, by, boxW, boxH);
+    ctx.globalAlpha = k * 0.98 * this._radioFade;
 
-    // Portrait thumbnail with live cockpit radio scanlines
+    // 1980s Cassette-Futurism Hardware Intercom Shadow + Cream-Ivory Chassis
+    ctx.fillStyle = "rgba(28, 20, 48, 0.72)";
+    ctx.beginPath(); ctx.roundRect(bx + 4, by + 4, boxW, boxH, 10); ctx.fill();
+
+    ctx.fillStyle = ORBITALS.cream;
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.roundRect(bx, by, boxW, boxH, 10); ctx.fill(); ctx.stroke();
+
+    // Inner recessed deep-plum CRT intercom viewport
+    ctx.fillStyle = ORBITALS.crt;
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(bx + 7, by + 7, boxW - 14, boxH - 14, 6); ctx.fill(); ctx.stroke();
+
+    // Portrait thumbnail in recessed CRT monitor
     const pImg = this.assets[data.speaker.portrait];
-    const px = bx + 8;
-    const py = by + 8;
-    const ps = boxH - 16;
+    const px = bx + 13;
+    const py = by + 13;
+    const ps = boxH - 26;
     if (pImg) {
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(px, py, ps, ps, 4); ctx.clip();
       ctx.drawImage(pImg, px, py, ps, ps);
-      ctx.fillStyle = "rgba(56, 242, 255, 0.08)";
+      ctx.fillStyle = "rgba(75, 227, 196, 0.08)";
       for (let sy = py; sy < py + ps; sy += 4) ctx.fillRect(px, sy, ps, 1);
-      ctx.strokeStyle = data.speaker.color;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(px, py, ps, ps);
+      ctx.restore();
+      ctx.strokeStyle = ORBITALS.cream;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.roundRect(px, py, ps, ps, 4); ctx.stroke();
     }
 
-    // Speaker tag + animated live radio waveform bars
+    // Speaker tag + blinking coral TX tally lamp + stepped 12fps cassette VU meter
     const tx = px + ps + 12;
-    ctx.fillStyle = data.speaker.color;
-    ctx.font = "900 12px system-ui, sans-serif";
-    ctx.fillText(`● COMMS — ${data.speaker.name}`, tx, by + 22);
+    const txOn = celTick % 2 === 0;
+    ctx.fillStyle = txOn ? ORBITALS.coral : "#7a2c38";
+    ctx.beginPath(); ctx.arc(tx + 5, by + 23, 4.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = ORBITALS.butter;
+    ctx.font = "900 11.5px ui-monospace, 'Cascadia Mono', monospace";
+    ctx.fillText(`CH-04 // ${data.speaker.name}`, tx + 15, by + 27);
 
     for (let i = 0; i < 6; i++) {
-      const barH = 4 + Math.abs(Math.sin(state.tick * 0.35 + i * 1.3)) * 10;
-      ctx.fillStyle = "#38f2ff";
-      ctx.fillRect(bx + boxW - 52 + i * 7, by + 22 - barH, 4, barH);
+      const barH = 3 + Math.abs(Math.sin(celTick * 1.3 + i * 1.4)) * 11;
+      ctx.fillStyle = i >= 4 ? ORBITALS.coral : ORBITALS.mint;
+      ctx.fillRect(bx + boxW - 60 + i * 7, by + 28 - barH, 4.5, barH);
     }
 
-    // Typewriter-wrapped radio text
+    // Typewriter-wrapped warm cream CRT dialogue text
     const visibleChars = Math.min(data.text.length, Math.floor(elapsed * 58));
     const shown = data.text.slice(0, visibleChars);
-    ctx.fillStyle = "#f1f5f9";
-    ctx.font = "600 13.5px system-ui, sans-serif";
-    this._drawWrappedText(ctx, shown, tx, by + 44, boxW - ps - 30, 19);
+    ctx.fillStyle = ORBITALS.creamHi;
+    ctx.font = "650 13.5px system-ui, sans-serif";
+    this._drawWrappedText(ctx, shown, tx, by + 48, boxW - ps - 38, 19);
     ctx.restore();
   }
 
@@ -2128,6 +2568,20 @@ export class GameRenderer {
   _drawLasers(ctx, state) {
     for (const l of state.lasers) {
       ctx.save();
+      // Twin beams: an energy link from the boss's front to each beam's start
+      const owner = l.ownerId != null ? state.enemies.find((e) => e.id === l.ownerId) : null;
+      if (owner && Math.abs(owner.y - l.y) > 18) {
+        const sx = l.x + 26, sy = owner.y + Math.sign(l.y - owner.y) * Math.min(40, Math.abs(l.y - owner.y) * 0.3);
+        const col = l.color || "#34d399";
+        const live = l.state === "active";
+        ctx.lineCap = "round";
+        for (const [w, c, a] of [[live ? 16 : 7, this.look === "orbitals" ? CEL_INK : col, live ? 0.9 : 0.55], [live ? 9 : 3, col, 1], [live ? 3 : 1.2, "#f8fff9", live ? 1 : 0.8]]) {
+          ctx.globalAlpha = a * (live ? 1 : 0.55 + 0.45 * Math.sin(state.tick * 0.65));
+          ctx.strokeStyle = c; ctx.lineWidth = w;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(l.x - 4, sy, l.x, l.y); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
       if (l.state === "telegraph") {
         const pulse = 0.45 + 0.45 * Math.sin(state.tick * 0.65);
         ctx.fillStyle = `rgba(52, 211, 153, ${0.14 * pulse})`;
@@ -2145,6 +2599,23 @@ export class GameRenderer {
         ctx.fillStyle = "#a7f3d0";
         ctx.font = "bold 14px system-ui, sans-serif";
         ctx.fillText("⚠ MONOCLE LASER — DODGE UP OR DOWN!", 24, l.y - l.height * 0.5 - 8);
+      } else if (this.look === "orbitals") {
+        // Flat cel beam: halo band, ink-edged body in the beam's colour, cream core
+        const col = l.color || "#34d399";
+        const h = l.height;
+        ctx.globalAlpha = 0.3; ctx.fillStyle = col;
+        ctx.fillRect(0, l.y - h * 0.62, l.x, h * 1.24);
+        ctx.globalAlpha = 1; ctx.fillStyle = CEL_INK;
+        ctx.fillRect(0, l.y - h * 0.46, l.x, h * 0.92);
+        ctx.fillStyle = col;
+        ctx.fillRect(0, l.y - h * 0.40, l.x, h * 0.80);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+        ctx.fillRect(0, l.y + h * 0.12, l.x, h * 0.28);
+        ctx.fillStyle = CEL_CREAM;
+        ctx.fillRect(0, l.y - h * 0.17, l.x, h * 0.26);
+        ctx.beginPath(); ctx.arc(l.x, l.y, h * 0.5, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = CEL_INK; ctx.stroke();
+        ctx.beginPath(); ctx.arc(l.x, l.y, h * 0.24, 0, Math.PI * 2); ctx.fillStyle = CEL_CREAM; ctx.fill();
       } else {
         ctx.fillStyle = "rgba(34, 255, 140, 0.35)";
         ctx.fillRect(0, l.y - l.height * 0.62, l.x, l.height * 1.24);
@@ -2170,7 +2641,7 @@ export class GameRenderer {
       perk: { img: this.assets.pickup_perk, col: "#a78bfa", rgba: "rgba(167, 139, 250, 0.32)", tag: "PERK", size: 56 },
     };
     const powerImg = this.assets[`pickup_power_${leaderId}`] || this.assets.pickup_power_marx;
-    const powerCol = leaderId === "lenin" ? "#38bdf8" : leaderId === "mao" ? "#34d399" : leaderId === "camus" ? "#60a5fa" : "#f43f5e";
+    const powerCol = leaderId === "lenin" ? "#38bdf8" : leaderId === "mao" ? "#34d399" : leaderId === "camus" ? "#60a5fa" : leaderId === "trotsky" ? "#ef4444" : "#f43f5e";
     const powerRgba = leaderId === "lenin" ? "rgba(56, 189, 248, 0.30)" : leaderId === "mao" ? "rgba(52, 211, 153, 0.30)" : "rgba(244, 63, 94, 0.32)";
 
     for (const pk of state.pickups) {
@@ -2232,11 +2703,31 @@ export class GameRenderer {
   }
 
   _drawParticles(ctx, state) {
+    // 1980s Kanada/Toriyama flat-cel explosions: hand-inked deep-plum cel smoke puffs & 4-point cel impact stars!
     for (const pt of state.particles) {
+      const k = Math.max(0, pt.life / Math.max(0.01, pt.maxLife));
       ctx.save();
-      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-      ctx.fillStyle = pt.color;
-      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = Math.min(1, k * 1.25);
+      if (pt.r >= 4.2) {
+        // Chunky hand-inked 1980s anime cel smoke / fireball puff
+        ctx.fillStyle = k > 0.72 ? ORBITALS.creamHi : pt.color;
+        ctx.strokeStyle = ORBITALS.ink;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * (0.85 + (1 - k) * 0.45), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Flat cel inner highlight crescent
+        if (k > 0.35) {
+          ctx.fillStyle = ORBITALS.butter;
+          ctx.beginPath();
+          ctx.arc(pt.x - pt.r * 0.22, pt.y - pt.r * 0.22, pt.r * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Crisp 4-point cel spark diamond
+        this._drawCelStarFlare(ctx, pt.x, pt.y, pt.r * 2.3, pt.color, ORBITALS.creamHi, pt.x * 0.1);
+      }
       ctx.restore();
     }
   }
@@ -2392,276 +2883,249 @@ export class GameRenderer {
     }
   }
 
+  _drawCassetteChassis(ctx, x, y, w, h, radius = 9, accentCol = ORBITALS.coral) {
+    // Hard comic-cel offset shadow in deep plum
+    ctx.fillStyle = "rgba(28, 20, 48, 0.56)";
+    ctx.beginPath(); ctx.roundRect(x + 3, y + 3, w, h, radius); ctx.fill();
+    // Chunky warm ivory-cream 1980s Japanese plastic hardware shell
+    const g = ctx.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, ORBITALS.creamHi);
+    g.addColorStop(0.55, ORBITALS.cream);
+    g.addColorStop(1, ORBITALS.creamShade);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.fill();
+    // Top colored manufacturer stripe clipped nicely inside bezel
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.clip();
+    ctx.fillStyle = accentCol;
+    ctx.fillRect(x, y, w, 4);
+    ctx.restore();
+    // Bold deep-plum cel ink outline
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, radius); ctx.stroke();
+    // Four tiny brass/plum cassette chassis screw rivets
+    ctx.fillStyle = "#b8a682";
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.lineWidth = 0.8;
+    for (const [rx, ry] of [[x + 6, y + 9], [x + w - 6, y + 9], [x + 6, y + h - 6], [x + w - 6, y + h - 6]]) {
+      ctx.beginPath(); ctx.arc(rx, ry, 1.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }
+
   _drawHUD(ctx, state) {
     ctx.save();
     const p = state.player;
-    const leaderAccent = state.leader.accent || "#ef4444";
+    const celTick = Math.floor(state.tick / 5);
+    const leaderAccent = state.leader.accent || ORBITALS.coral;
     const isHammer = p.morph >= 0.5;
     const activeWep = isHammer
       ? (HAMMER_WEAPONS[p.hammerWeapon]?.name || "RAIL LANCE")
       : (SICKLE_WEAPONS[p.sickleWeapon]?.name || "CRESCENT FAN");
 
-    // Soft top vignette feather so the floating anime cockpit wings stay razor-legible over bright skies
+    // Soft warm-plum top feather so the cream hardware modules pop crisply over sunlit skies
     const topFade = ctx.createLinearGradient(0, 0, 0, 74);
-    topFade.addColorStop(0, "rgba(4, 7, 16, 0.76)");
-    topFade.addColorStop(0.68, "rgba(4, 7, 16, 0.30)");
-    topFade.addColorStop(1, "rgba(4, 7, 16, 0)");
+    topFade.addColorStop(0, "rgba(28, 20, 48, 0.44)");
+    topFade.addColorStop(0.7, "rgba(28, 20, 48, 0.14)");
+    topFade.addColorStop(1, "rgba(28, 20, 48, 0)");
     ctx.fillStyle = topFade;
     ctx.fillRect(0, 0, ARENA_W, 74);
 
     // =========================================================================
-    // 1. LEFT COCKPIT WING: Pilot Portrait · Weapon Form · Lives · Comrades · Power · Energy
+    // 1. LEFT CASSETTE-FUTURISM CONSOLE: Pilot CRT · Form · Lives · Comrades · PWR · NRG
     // =========================================================================
-    const lx = 10, ly = 6, lw = 548, lh = 56;
-    const leftGrad = ctx.createLinearGradient(lx, ly, lx, ly + lh);
-    leftGrad.addColorStop(0, "rgba(11, 16, 34, 0.90)");
-    leftGrad.addColorStop(1, "rgba(7, 10, 22, 0.84)");
-    this._drawHudPanelPath(ctx, lx, ly, lw, lh, 6, 0, 14, 4);
-    ctx.fillStyle = leftGrad;
-    ctx.fill();
-    ctx.strokeStyle = "rgba(234, 181, 56, 0.62)";
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    const lx = 10, ly = 6, lw = 550, lh = 58;
+    this._drawCassetteChassis(ctx, lx, ly, lw, lh, 9, ORBITALS.coral);
 
-    // Signature pilot color accent bar along top-left bevel
-    ctx.fillStyle = leaderAccent;
-    ctx.fillRect(lx + 6, ly, 168, 2.5);
-
-    // Pilot Portrait Inset (46x46 beveled anime frame)
+    // Recessed Pilot CRT Monitor (46x46)
     const portImg = this.assets[`portrait_${state.leaderId}`];
-    const px0 = lx + 7, py0 = ly + 5, ps = 46;
+    const px0 = lx + 12, py0 = ly + 7, ps = 44;
     ctx.save();
-    this._drawHudPanelPath(ctx, px0, py0, ps, ps, 4, 4, 4, 4);
-    ctx.clip();
-    ctx.fillStyle = "#0b1124";
+    ctx.beginPath(); ctx.roundRect(px0, py0, ps, ps, 5); ctx.clip();
+    ctx.fillStyle = ORBITALS.crt;
     ctx.fillRect(px0, py0, ps, ps);
     if (portImg && portImg.complete && portImg.naturalWidth > 0) {
       ctx.drawImage(portImg, px0, py0, ps, ps);
     }
-    // Subtle anime CRT cockpit scanline sheen
-    ctx.fillStyle = "rgba(56, 242, 255, 0.08)";
+    ctx.fillStyle = "rgba(75, 227, 196, 0.08)";
     for (let sy = py0; sy < py0 + ps; sy += 4) ctx.fillRect(px0, sy, ps, 1);
     ctx.restore();
-    this._drawHudPanelPath(ctx, px0, py0, ps, ps, 4, 4, 4, 4);
-    ctx.strokeStyle = (state.playerHitFlash || 0) > 0.2 ? "#ef4444" : leaderAccent;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
+    ctx.strokeStyle = (state.playerHitFlash || 0) > 0.2 ? ORBITALS.coral : ORBITALS.ink;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.roundRect(px0, py0, ps, ps, 5); ctx.stroke();
 
-    // Pilot Name + Form/Weapon Pill (strictly clamped to x=62..230 so it never crowds gauges)
-    const idX = lx + 61;
+    // Pilot Name + Active Weapon Mode CRT Badge
+    const idX = lx + 64;
     ctx.font = "italic 900 13.5px system-ui, sans-serif";
-    ctx.fillStyle = "#fff6e0";
-    ctx.fillText(state.leader.name, idX, ly + 22, 128);
+    ctx.fillStyle = ORBITALS.ink;
+    ctx.fillText(state.leader.name, idX, ly + 23, 128);
     if (state.ngPlus) {
       const nw = Math.min(128, ctx.measureText(state.leader.name).width);
-      ctx.fillStyle = "rgba(244, 63, 94, 0.28)";
-      ctx.strokeStyle = "#fb7185";
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.roundRect(idX + nw + 6, ly + 10, 34, 14, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#fda4af";
+      ctx.fillStyle = ORBITALS.coral;
+      ctx.strokeStyle = ORBITALS.ink;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(idX + nw + 6, ly + 11, 34, 14, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = ORBITALS.creamHi;
       ctx.font = "900 8.5px system-ui, sans-serif";
-      ctx.fillText("NG+", idX + nw + 13, ly + 20);
+      ctx.fillText("NG+", idX + nw + 13, ly + 21);
     }
 
-    // Active Weapon Mode Badge
-    const formCol = isHammer ? "#fb923c" : "#38f2ff";
-    const formBg = isHammer ? "rgba(251, 146, 60, 0.16)" : "rgba(56, 242, 255, 0.14)";
-    ctx.fillStyle = formBg;
-    ctx.strokeStyle = isHammer ? "rgba(251, 146, 60, 0.55)" : "rgba(56, 242, 255, 0.50)";
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.roundRect(idX, ly + 29, 168, 20, 4); ctx.fill(); ctx.stroke();
+    // Active Weapon Mode Pill (recessed deep-plum CRT display)
+    const formCol = isHammer ? ORBITALS.amber : ORBITALS.mint;
+    ctx.fillStyle = ORBITALS.crt;
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(idX, ly + 29, 166, 21, 5); ctx.fill(); ctx.stroke();
     ctx.fillStyle = formCol;
-    ctx.font = "900 9.5px system-ui, sans-serif";
-    ctx.fillText(`${isHammer ? "⚒ HAMMER" : "☭ SICKLE"} · ${activeWep}`, idX + 7, ly + 42.5, 154);
+    ctx.font = "900 9.5px ui-monospace, 'Cascadia Mono', monospace";
+    ctx.fillText(`${isHammer ? "⚒ HAMMER" : "☭ SICKLE"} · ${activeWep}`, idX + 7, ly + 43, 152);
 
-    // Subtle vertical cockpit divider #1
-    ctx.fillStyle = "rgba(234, 181, 56, 0.24)";
-    ctx.fillRect(lx + 236, ly + 8, 1, lh - 16);
+    // Engraved hardware seam #1
+    ctx.fillStyle = "rgba(28, 20, 48, 0.22)";
+    ctx.fillRect(lx + 237, ly + 10, 1.5, lh - 18);
 
-    // COLUMN A (x=254..410): LIVES (top) + COMRADES (bottom) — stacked cleanly, zero overlap!
+    // COLUMN A: LIVES (Coral Cel Stars) + COMRADES (Butter Cel Gems)
     const colAX = lx + 245;
-    // Row 1: LIVES (up to 5 crisp glowing crimson-rose stars; >5 gracefully shows +N)
-    ctx.font = "900 9.5px system-ui, sans-serif";
-    ctx.fillStyle = "#fda4af";
-    ctx.fillText("LIVES", colAX, ly + 21);
+    ctx.font = "900 9.5px ui-monospace, monospace";
+    ctx.fillStyle = ORBITALS.ink;
+    ctx.fillText("LIVES", colAX, ly + 22);
     const maxVisLives = 5;
     const livesCount = Math.max(0, p.lives);
     const drawStars = livesCount > maxVisLives ? 4 : maxVisLives;
     for (let i = 0; i < drawStars; i++) {
       const filled = i < livesCount;
-      const sx = colAX + 54 + i * 19;
-      const sy = ly + 17;
+      const sx = colAX + 51 + i * 19;
+      const sy = ly + 18;
       if (filled) {
-        this._drawHudStar(ctx, sx, sy, 7.6, 3.4, "#fb7185", "#ffe4e6");
+        this._drawHudStar(ctx, sx, sy, 8.0, 3.6, ORBITALS.coral, ORBITALS.ink);
       } else {
-        this._drawHudStar(ctx, sx, sy, 6.8, 3.0, "rgba(15, 23, 42, 0.72)", "rgba(148, 163, 184, 0.28)");
+        this._drawHudStar(ctx, sx, sy, 6.8, 3.0, ORBITALS.creamShade, "rgba(28, 20, 48, 0.38)");
       }
     }
     if (livesCount > maxVisLives) {
-      ctx.fillStyle = "#ffe4e6";
-      ctx.font = "900 10.5px system-ui, sans-serif";
-      ctx.fillText(`+${livesCount - 4}`, colAX + 54 + 4 * 19 - 5, ly + 21);
+      ctx.fillStyle = ORBITALS.coral;
+      ctx.font = "900 11px system-ui, sans-serif";
+      ctx.fillText(`+${livesCount - 4}`, colAX + 51 + 4 * 19 - 5, ly + 22);
     }
 
-    // Row 2: COMRADES (one golden gem per slot; pulsing UNITE glow from 3 up)
     const bombsCount = Math.max(0, p.bombs);
     const uniteReady = bombsCount >= 3;
-    const unitePulse = uniteReady ? 0.5 + 0.5 * Math.sin(state.tick * 0.22) : 0;
-    ctx.font = "900 9px system-ui, sans-serif";
-    ctx.fillStyle = uniteReady ? "#fde047" : "#eab538";
-    ctx.fillText("COMRADE", colAX, ly + 44);
+    const unitePulse = uniteReady ? (celTick % 2) : 0;
+    ctx.font = "900 9px ui-monospace, monospace";
+    ctx.fillStyle = uniteReady ? ORBITALS.coral : ORBITALS.ink;
+    ctx.fillText("COMRADE", colAX, ly + 45);
     for (let i = 0; i < MAX_COMRADES; i++) {
-      const gx = colAX + 59 + i * 16.5;
-      const gy = ly + 40;
-      if (i < bombsCount && uniteReady) {
-        ctx.save();
-        ctx.shadowColor = "#fde047";
-        ctx.shadowBlur = 7 + unitePulse * 6;
-        this._drawHudGem(ctx, gx, gy, 7.4, true, unitePulse);
-        ctx.restore();
-      } else {
-        this._drawHudGem(ctx, gx, gy, 7, i < bombsCount, 0);
-      }
+      const gx = colAX + 54 + i * 15;
+      const gy = ly + 41;
+      const filled = i < bombsCount;
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - 6.8);
+      ctx.lineTo(gx + 6.2, gy);
+      ctx.lineTo(gx, gy + 6.8);
+      ctx.lineTo(gx - 6.2, gy);
+      ctx.closePath();
+      ctx.fillStyle = filled ? (uniteReady && unitePulse ? ORBITALS.coral : ORBITALS.butter) : ORBITALS.creamShade;
+      ctx.fill();
+      ctx.strokeStyle = ORBITALS.ink;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
     }
     if (uniteReady) {
-      ctx.fillStyle = `rgba(254, 240, 138, ${(0.72 + unitePulse * 0.28).toFixed(2)})`;
+      ctx.fillStyle = unitePulse ? ORBITALS.coral : ORBITALS.ink;
       ctx.font = "italic 900 8.5px system-ui, sans-serif";
-      ctx.fillText("UNITE!", colAX + 118, ly + 43.5);
+      ctx.fillText("UNITE!", colAX + 114, ly + 44.5);
     }
 
-    // Subtle vertical cockpit divider #2
-    ctx.fillStyle = "rgba(234, 181, 56, 0.24)";
-    ctx.fillRect(lx + 402, ly + 8, 1, lh - 16);
+    // Engraved hardware seam #2
+    ctx.fillStyle = "rgba(28, 20, 48, 0.22)";
+    ctx.fillRect(lx + 400, ly + 10, 1.5, lh - 18);
 
-    // COLUMN B (x=420..548): POWER (top) + ENERGY (bottom) — slanted mecha bars!
-    const colBX = lx + 410;
-    ctx.font = "900 9.5px system-ui, sans-serif";
-    ctx.fillStyle = p.power === MAX_POWER_LEVEL ? "#fde047" : "#7dd3fc";
-    ctx.fillText(`PWR ${p.power}`, colBX, ly + 21);
+    // COLUMN B: Physical Segmented LED VU Bars for PWR & NRG
+    const colBX = lx + 408;
+    ctx.font = "900 9.5px ui-monospace, monospace";
+    ctx.fillStyle = ORBITALS.ink;
+    ctx.fillText(`PWR ${p.power}`, colBX, ly + 22);
+    // Recessed dark-plum VU trough for PWR
+    ctx.fillStyle = ORBITALS.crt;
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(colBX + 42, ly + 11, 86, 14, 3); ctx.fill(); ctx.stroke();
     for (let i = 1; i <= MAX_POWER_LEVEL; i++) {
-      const bx = colBX + 43 + (i - 1) * 19;
-      const by = ly + 11;
-      const bw = 15, bh = 11;
-      ctx.beginPath();
-      ctx.moveTo(bx + 3, by);
-      ctx.lineTo(bx + bw, by);
-      ctx.lineTo(bx + bw - 3, by + bh);
-      ctx.lineTo(bx, by + bh);
-      ctx.closePath();
-      if (i <= p.power) {
-        ctx.fillStyle = p.power === MAX_POWER_LEVEL ? "#fde047" : "#38f2ff";
-        ctx.fill();
-      } else {
-        ctx.fillStyle = "rgba(30, 41, 59, 0.85)";
-        ctx.fill();
-        ctx.strokeStyle = "rgba(100, 116, 139, 0.35)";
-        ctx.lineWidth = 0.9;
-        ctx.stroke();
-      }
+      const bx = colBX + 45 + (i - 1) * 16.4;
+      const by = ly + 13.5;
+      ctx.fillStyle = i <= p.power
+        ? (p.power === MAX_POWER_LEVEL ? ORBITALS.butter : ORBITALS.mint)
+        : "rgba(255, 255, 255, 0.10)";
+      ctx.fillRect(bx, by, 13.5, 9);
     }
 
-    // Energy 5-segment slanted reactor gauge
+    // Energy 5-segment cassette deck LED meter
     const enPct = Math.max(0, Math.min(1, (p.energy ?? 100) / (p.maxEnergy || 100)));
     const enCol = p.energyDepleted
-      ? (Math.floor(state.tick / 5) % 2 === 0 ? "#ef4444" : "#fca5a5")
-      : p.shieldActive ? "#a5f3fc"
-      : enPct < 0.25 ? "#f59e0b" : "#38f2ff";
-    ctx.font = "900 9.5px system-ui, sans-serif";
-    ctx.fillStyle = p.energyDepleted ? "#fca5a5" : "#bae6fd";
-    ctx.fillText(p.energyDepleted ? "LOW" : "NRG", colBX, ly + 44);
-    const ex = colBX + 35, ey = ly + 34, ew = 86, eh = 12;
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(ex + 4, ey);
-    ctx.lineTo(ex + ew, ey);
-    ctx.lineTo(ex + ew - 4, ey + eh);
-    ctx.lineTo(ex, ey + eh);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = enCol;
-    ctx.fillRect(ex, ey, ew * enPct, eh);
-    // 4 crisp dividers splitting bar into 5 chunks (each = 1/5 LT Rapid Burst cost)
-    ctx.strokeStyle = "rgba(6, 10, 22, 0.82)";
+      ? (celTick % 2 === 0 ? ORBITALS.coral : ORBITALS.butter)
+      : p.shieldActive ? ORBITALS.sky
+      : enPct < 0.25 ? ORBITALS.amber : ORBITALS.mint;
+    ctx.font = "900 9.5px ui-monospace, monospace";
+    ctx.fillStyle = p.energyDepleted ? ORBITALS.coral : ORBITALS.ink;
+    ctx.fillText(p.energyDepleted ? "LOW" : "NRG", colBX, ly + 45);
+    const ex = colBX + 35, ey = ly + 34, ew = 93, eh = 14;
+    ctx.fillStyle = ORBITALS.crt;
+    ctx.strokeStyle = p.energyDepleted ? ORBITALS.coral : ORBITALS.ink;
     ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(ex, ey, ew, eh, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = enCol;
+    ctx.fillRect(ex + 2, ey + 2, (ew - 4) * enPct, eh - 4);
+    ctx.fillStyle = ORBITALS.crt;
     for (let seg = 1; seg < 5; seg++) {
-      const sx = ex + (ew * seg) / 5;
-      ctx.beginPath(); ctx.moveTo(sx + 2, ey); ctx.lineTo(sx - 2, ey + eh); ctx.stroke();
+      ctx.fillRect(ex + (ew * seg) / 5 - 1, ey + 1, 2, eh - 2);
     }
-    ctx.restore();
-    ctx.beginPath();
-    ctx.moveTo(ex + 4, ey);
-    ctx.lineTo(ex + ew, ey);
-    ctx.lineTo(ex + ew - 4, ey + eh);
-    ctx.lineTo(ex, ey + eh);
-    ctx.closePath();
-    ctx.strokeStyle = p.energyDepleted ? "#ef4444" : "rgba(56, 242, 255, 0.78)";
-    ctx.lineWidth = 1.25;
-    ctx.stroke();
-    ctx.restore();
 
     // =========================================================================
-    // 2. CENTER TELEMETRY CREST: Score & Floating Combo Multiplier
+    // 2. CENTER BROADCAST COUNTER: SCORE + OVA-88 · 24FPS
     // =========================================================================
-    const cx = 568, cy = 6, cw = 186, ch = 50;
-    const centerGrad = ctx.createLinearGradient(cx, cy, cx, cy + ch);
-    centerGrad.addColorStop(0, "rgba(14, 18, 36, 0.92)");
-    centerGrad.addColorStop(1, "rgba(8, 10, 22, 0.84)");
-    this._drawHudPanelPath(ctx, cx, cy, cw, ch, 12, 12, 12, 12);
-    ctx.fillStyle = centerGrad;
-    ctx.fill();
-    ctx.strokeStyle = "rgba(234, 181, 56, 0.72)";
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    const cx = 570, cy = 6, cw = 186, ch = 54;
+    this._drawCassetteChassis(ctx, cx, cy, cw, ch, 9, ORBITALS.amber);
 
-    // Thin crimson-gold highlight crest along top center
-    ctx.fillStyle = "#eab538";
-    ctx.fillRect(cx + 32, cy, cw - 64, 2.2);
+    // Recessed plum LED display screen
+    ctx.fillStyle = ORBITALS.crt;
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(cx + 10, cy + 10, cw - 20, ch - 18, 5); ctx.fill(); ctx.stroke();
 
     ctx.textAlign = "center";
-    ctx.font = "900 9px system-ui, sans-serif";
-    ctx.fillStyle = "#eab538";
-    ctx.fillText("SCORE", cx + cw * 0.5, cy + 16);
+    ctx.font = "900 8.5px ui-monospace, monospace";
+    ctx.fillStyle = ORBITALS.mint;
+    ctx.fillText("OVA-88 · SCORE", cx + cw * 0.5, cy + 21);
     ctx.font = "900 20px ui-monospace, 'Cascadia Mono', monospace";
-    ctx.fillStyle = "#fff8e1";
-    ctx.fillText(String(state.score).padStart(7, "0"), cx + cw * 0.5, cy + 39);
+    ctx.fillStyle = ORBITALS.butter;
+    ctx.fillText(String(state.score).padStart(7, "0"), cx + cw * 0.5, cy + 41);
 
     if (state.chain >= 2) {
       const mult = state.getMultiplier ? state.getMultiplier() : 1;
-      const pillCol = mult >= 4 ? "#fde047" : "#38f2ff";
-      const pw = 122, ph = 18;
-      const px = cx + (cw - pw) * 0.5, py = cy + ch + 3;
-      ctx.fillStyle = "rgba(8, 12, 26, 0.88)";
-      ctx.strokeStyle = pillCol;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 9); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = pillCol;
+      const pw = 128, ph = 20;
+      const px = cx + (cw - pw) * 0.5, py = cy + ch + 4;
+      ctx.fillStyle = mult >= 4 ? ORBITALS.coral : ORBITALS.butter;
+      ctx.strokeStyle = ORBITALS.ink;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = mult >= 4 ? ORBITALS.creamHi : ORBITALS.ink;
       ctx.font = "italic 900 10.5px system-ui, sans-serif";
-      ctx.fillText(`CHAIN ${state.chain}  ×${mult}`, cx + cw * 0.5, py + 12.5);
+      ctx.fillText(`CHAIN ${state.chain}  ×${mult}`, cx + cw * 0.5, py + 13.5);
     }
     ctx.textAlign = "left";
 
     // =========================================================================
-    // 3. RIGHT TACTICAL WING: Boss Threat Gauge (with Portrait + Phase Pips) OR Stage Radar
+    // 3. RIGHT TACTICAL CRT CONSOLE: BOSS MONITOR OR STAGE TAPE PROGRESS
     // =========================================================================
-    const rx = 764, ry = 6, rw = 506, rh = 56;
+    const rx = 766, ry = 6, rw = 504, rh = 58;
     const boss = state.enemies.find((e) => e.isBoss || e.isMidBoss);
-    const rightGrad = ctx.createLinearGradient(rx, ry, rx, ry + rh);
-    if (boss) {
-      rightGrad.addColorStop(0, "rgba(34, 10, 18, 0.92)");
-      rightGrad.addColorStop(1, "rgba(14, 7, 16, 0.86)");
-    } else {
-      rightGrad.addColorStop(0, "rgba(11, 16, 34, 0.90)");
-      rightGrad.addColorStop(1, "rgba(7, 10, 22, 0.84)");
-    }
-    this._drawHudPanelPath(ctx, rx, ry, rw, rh, 0, 6, 4, 14);
-    ctx.fillStyle = rightGrad;
-    ctx.fill();
-    ctx.strokeStyle = boss ? "rgba(248, 113, 113, 0.78)" : "rgba(234, 181, 56, 0.62)";
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    this._drawCassetteChassis(ctx, rx, ry, rw, rh, 9, boss ? ORBITALS.coral : ORBITALS.mint);
+
+    // Inner recessed CRT bezel
+    ctx.fillStyle = ORBITALS.crt;
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.roundRect(rx + 10, ry + 8, rw - 20, rh - 16, 5); ctx.fill(); ctx.stroke();
 
     if (boss) {
       const bossPortKey = boss.kind === "baron" ? "portrait_baron"
@@ -2671,110 +3135,70 @@ export class GameRenderer {
         : null;
       const bPort = bossPortKey ? this.assets[bossPortKey] : null;
       const hasPort = Boolean(bPort && bPort.complete && bPort.naturalWidth > 0);
-      const bPadR = hasPort ? 60 : 14;
+      const bPadR = hasPort ? 62 : 18;
       const bBarX = rx + 18;
       const bBarW = rw - 18 - bPadR;
 
-      // Top danger accent bar
-      ctx.fillStyle = boss.isBoss ? "#ef4444" : "#f59e0b";
-      ctx.fillRect(rx + rw - 180, ry, 174, 2.5);
-
-      // Boss Portrait Thumbnail (far right of Right Wing!)
       if (hasPort) {
-        const bpx = rx + rw - 52, bpy = ry + 5, bps = 46;
+        const bpx = rx + rw - 54, bpy = ry + 11, bps = 36;
         ctx.save();
-        this._drawHudPanelPath(ctx, bpx, bpy, bps, bps, 4, 4, 4, 4);
-        ctx.clip();
+        ctx.beginPath(); ctx.roundRect(bpx, bpy, bps, bps, 4); ctx.clip();
         ctx.drawImage(bPort, bpx, bpy, bps, bps);
-        ctx.fillStyle = "rgba(239, 68, 68, 0.10)";
-        for (let sy = bpy; sy < bpy + bps; sy += 4) ctx.fillRect(bpx, sy, bps, 1);
         ctx.restore();
-        this._drawHudPanelPath(ctx, bpx, bpy, bps, bps, 4, 4, 4, 4);
-        ctx.strokeStyle = "#facc15";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
+        ctx.strokeStyle = ORBITALS.coral;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(bpx, bpy, bps, bps, 4); ctx.stroke();
       }
 
-      // Boss Tag + Name + Phase Pips
       const tagTxt = boss.isBoss ? "⚠ BOSS" : "MID-BOSS";
-      const tagCol = boss.isBoss ? "#fca5a5" : "#fde047";
-      ctx.fillStyle = boss.isBoss ? "rgba(220, 38, 38, 0.35)" : "rgba(217, 119, 6, 0.32)";
-      ctx.strokeStyle = tagCol;
-      ctx.lineWidth = 1;
       const tagW = boss.isBoss ? 54 : 62;
-      ctx.beginPath(); ctx.roundRect(bBarX, ry + 8, tagW, 15, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = tagCol;
-      ctx.font = "900 9px system-ui, sans-serif";
-      ctx.fillText(tagTxt, bBarX + 6, ry + 18.5);
+      ctx.fillStyle = boss.isBoss ? ORBITALS.coral : ORBITALS.amber;
+      ctx.beginPath(); ctx.roundRect(bBarX, ry + 12, tagW, 14, 3); ctx.fill();
+      ctx.fillStyle = ORBITALS.ink;
+      ctx.font = "900 9px ui-monospace, monospace";
+      ctx.fillText(tagTxt, bBarX + 6, ry + 22);
 
       const maxPhases = boss.maxPhases || 2;
       const curPhase = Math.max(1, boss.phase || 1);
-      const pipsW = maxPhases * 14 + 28;
-      ctx.fillStyle = "#fff4d6";
-      ctx.font = "italic 900 12.5px system-ui, sans-serif";
-      ctx.fillText(boss.label || boss.kind.toUpperCase(), bBarX + tagW + 8, ry + 20, Math.max(90, bBarW - tagW - pipsW - 14));
+      const pipsW = maxPhases * 14 + 30;
+      ctx.fillStyle = ORBITALS.creamHi;
+      ctx.font = "italic 900 12px system-ui, sans-serif";
+      ctx.fillText(boss.label || boss.kind.toUpperCase(), bBarX + tagW + 8, ry + 23, Math.max(90, bBarW - tagW - pipsW - 14));
 
-      // Phase Pips (remaining phases glow bright gold/crimson!)
       const pipEndX = bBarX + bBarW;
       for (let ph = 1; ph <= maxPhases; ph++) {
         const px = pipEndX - (maxPhases - ph) * 14 - 7;
-        const py = ry + 16;
+        const py = ry + 19;
         const alive = ph >= curPhase;
-        this._drawHudGem(ctx, px, py, 5.2, alive, alive && ph === curPhase ? 0.6 : 0);
+        this._drawHudGem(ctx, px, py, 5.0, alive, alive && ph === curPhase ? 0.6 : 0);
       }
       ctx.textAlign = "right";
-      ctx.fillStyle = "#fda4af";
-      ctx.font = "900 9px system-ui, sans-serif";
-      ctx.fillText(`P${curPhase}/${maxPhases}`, pipEndX - maxPhases * 14 - 6, ry + 19.5);
+      ctx.fillStyle = ORBITALS.sakura;
+      ctx.font = "900 9px ui-monospace, monospace";
+      ctx.fillText(`P${curPhase}/${maxPhases}`, pipEndX - maxPhases * 14 - 6, ry + 22.5);
       ctx.textAlign = "left";
 
-      // Slanted Multi-Layered Boss HP Bar
+      // Chunky 1980s Boss HP Bar inside CRT monitor
       const hpPct = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
-      const by = ry + 29, bh = 16;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(bBarX + 6, by);
-      ctx.lineTo(bBarX + bBarW, by);
-      ctx.lineTo(bBarX + bBarW - 6, by + bh);
-      ctx.lineTo(bBarX, by + bh);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(28, 10, 16, 0.94)";
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
+      const by = ry + 31, bh = 14;
+      ctx.fillStyle = "#2b1c40";
+      ctx.beginPath(); ctx.roundRect(bBarX, by, bBarW, bh, 3); ctx.fill();
       const hpGrad = ctx.createLinearGradient(bBarX, by, bBarX + bBarW, by);
-      if (boss.isBoss && state.stageIndex === 3) {
-        hpGrad.addColorStop(0, "#f59e0b"); hpGrad.addColorStop(1, "#fef08a");
-      } else if (boss.isBoss && state.stageIndex === 2) {
-        hpGrad.addColorStop(0, "#0284c7"); hpGrad.addColorStop(1, "#67e8f9");
-      } else {
-        hpGrad.addColorStop(0, "#b91c1c"); hpGrad.addColorStop(0.55, "#ef4444"); hpGrad.addColorStop(1, "#fbbf24");
-      }
+      hpGrad.addColorStop(0, ORBITALS.coral);
+      hpGrad.addColorStop(0.55, ORBITALS.amber);
+      hpGrad.addColorStop(1, ORBITALS.butter);
       ctx.fillStyle = hpGrad;
-      ctx.fillRect(bBarX, by, bBarW * hpPct, bh);
-      // Glossy anime top specular highlight along HP bar
-      ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
-      ctx.fillRect(bBarX, by + 1, bBarW * hpPct, 4);
+      ctx.beginPath(); ctx.roundRect(bBarX + 1.5, by + 1.5, Math.max(0, (bBarW - 3) * hpPct), bh - 3, 2); ctx.fill();
       // Phase boundary notches
-      ctx.strokeStyle = "rgba(10, 6, 14, 0.72)";
-      ctx.lineWidth = 1.5;
+      ctx.fillStyle = ORBITALS.crt;
       for (let k = 1; k < maxPhases; k++) {
-        const nx = bBarX + (bBarW * k) / maxPhases;
-        ctx.beginPath(); ctx.moveTo(nx + 3, by); ctx.lineTo(nx - 3, by + bh); ctx.stroke();
+        ctx.fillRect(bBarX + (bBarW * k) / maxPhases - 1, by, 2.2, bh);
       }
-      ctx.restore();
-      ctx.beginPath();
-      ctx.moveTo(bBarX + 6, by);
-      ctx.lineTo(bBarX + bBarW, by);
-      ctx.lineTo(bBarX + bBarW - 6, by + bh);
-      ctx.lineTo(bBarX, by + bh);
-      ctx.closePath();
-      ctx.strokeStyle = "#eab538";
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.restore();
+      ctx.strokeStyle = ORBITALS.cream;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(bBarX, by, bBarW, bh, 3); ctx.stroke();
     } else {
-      // Stage Progress Radar
+      // 1980s Orbital Navigation CRT Progress Monitor
       const dur = state.stage?.duration || 245;
       const pct = Math.min(1, state.stageTime / dur);
       const zNames = enemySetKey(state) === "s5" ? state.stage?.counterZoneNames : state.stage?.zoneNames;
@@ -2782,76 +3206,54 @@ export class GameRenderer {
       const stageTag = state.stageIndex === 4
         ? (state.ngPlusBranch === "counter" ? "STG 04B" : "STG 04A")
         : `STG 0${state.stageIndex || 1}`;
-      const barCol = state.stageIndex === 3 ? "#facc15" : state.stageIndex === 2 ? "#34d399" : "#38f2ff";
-      const rBarX = rx + 20, rBarW = rw - 36;
+      const barCol = state.stageIndex === 3 ? ORBITALS.butter : state.stageIndex === 2 ? ORBITALS.mint : ORBITALS.sky;
+      const rBarX = rx + 20, rBarW = rw - 40;
 
       ctx.fillStyle = barCol;
-      ctx.fillRect(rx + rw - 160, ry, 154, 2.5);
+      ctx.beginPath(); ctx.roundRect(rBarX, ry + 12, 58, 15, 3); ctx.fill();
+      ctx.fillStyle = ORBITALS.ink;
+      ctx.font = "900 9.5px ui-monospace, monospace";
+      ctx.fillText(stageTag, rBarX + 7, ry + 23);
 
-      ctx.fillStyle = "rgba(56, 242, 255, 0.14)";
-      ctx.strokeStyle = barCol;
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.roundRect(rBarX, ry + 8, 58, 16, 3); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = barCol;
-      ctx.font = "900 9.5px system-ui, sans-serif";
-      ctx.fillText(stageTag, rBarX + 7, ry + 19.5);
-
-      ctx.fillStyle = "#e2e8f0";
+      ctx.fillStyle = ORBITALS.creamHi;
       ctx.font = "800 12px system-ui, sans-serif";
-      ctx.fillText(zName, rBarX + 68, ry + 20.5, rBarW - 122);
+      ctx.fillText(zName, rBarX + 68, ry + 23.5, rBarW - 148);
 
+      // Blinking REC ● 24FPS stamp + percentage
       ctx.textAlign = "right";
-      ctx.fillStyle = "#fde047";
+      ctx.fillStyle = celTick % 2 === 0 ? ORBITALS.coral : "#7a2c38";
+      ctx.font = "900 9.5px ui-monospace, monospace";
+      ctx.fillText("REC ●", rBarX + rBarW - 40, ry + 23);
+      ctx.fillStyle = ORBITALS.butter;
       ctx.font = "900 12px ui-monospace, monospace";
-      ctx.fillText(`${Math.round(pct * 100)}%`, rBarX + rBarW, ry + 20.5);
+      ctx.fillText(`${Math.round(pct * 100)}%`, rBarX + rBarW, ry + 23.5);
       ctx.textAlign = "left";
 
-      // Slanted Mission Progress Rail
-      const py = ry + 31, ph = 13;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(rBarX + 5, py);
-      ctx.lineTo(rBarX + rBarW, py);
-      ctx.lineTo(rBarX + rBarW - 5, py + ph);
-      ctx.lineTo(rBarX, py + ph);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      const progGrad = ctx.createLinearGradient(rBarX, py, rBarX + rBarW, py);
-      progGrad.addColorStop(0, "rgba(56, 242, 255, 0.45)");
-      progGrad.addColorStop(1, barCol);
-      ctx.fillStyle = progGrad;
-      ctx.fillRect(rBarX, py, rBarW * pct, ph);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
-      ctx.fillRect(rBarX, py + 1, rBarW * pct, 3);
-      // Sector ticks at 25%, 50%, 75%
-      ctx.fillStyle = "rgba(226, 232, 240, 0.24)";
-      for (const frac of [0.25, 0.5, 0.75]) {
-        ctx.fillRect(rBarX + rBarW * frac, py, 1.2, ph);
+      // Segmented Tape Progress Track
+      const py = ry + 32, ph = 12;
+      ctx.fillStyle = "#2b1c40";
+      ctx.beginPath(); ctx.roundRect(rBarX, py, rBarW, ph, 3); ctx.fill();
+      ctx.fillStyle = barCol;
+      ctx.beginPath(); ctx.roundRect(rBarX + 1.5, py + 1.5, Math.max(0, (rBarW - 3) * pct), ph - 3, 2); ctx.fill();
+      ctx.fillStyle = ORBITALS.crt;
+      for (let t = 1; t < 20; t++) {
+        ctx.fillRect(rBarX + (rBarW * t) / 20, py, 1.5, ph);
       }
-      ctx.restore();
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.42)";
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-      // Glowing radar beacon at current stage position
       if (pct > 0.01 && pct < 0.99) {
         const bx = rBarX + rBarW * pct;
-        ctx.fillStyle = "#ffffff";
-        ctx.shadowColor = barCol;
-        ctx.shadowBlur = 8;
-        ctx.beginPath(); ctx.arc(bx, py + ph * 0.5, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = ORBITALS.creamHi;
+        ctx.strokeStyle = ORBITALS.ink;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(bx, py + ph * 0.5, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
-      ctx.restore();
     }
 
     // =========================================================================
-    // 4. ACTIVE CRIMSONLAND PERKS STRIP (tucked neatly under Left Wing)
+    // 4. ACTIVE CRIMSONLAND PERKS STRIP (tucked cleanly under Left Console)
     // =========================================================================
     if (p.perks?.length > 0) {
       let pkX = 14;
-      const pkY = 67;
+      const pkY = 69;
       for (const entry of p.perks) {
         const pid = typeof entry === "string" ? entry : entry.id;
         const pk = CRIMSON_PERKS[pid];
@@ -2859,21 +3261,21 @@ export class GameRenderer {
         const rem = typeof entry === "object" ? Math.max(0, entry.timer) : (pk.duration || 20);
         const maxT = typeof entry === "object" ? Math.max(0.1, entry.maxTimer || pk.duration || 20) : (pk.duration || 20);
         const pct = Math.max(0, Math.min(1, rem / maxT));
-        const lowPulse = rem <= 4.0 && Math.floor(state.tick / 6) % 2 === 0;
-        ctx.font = "800 9.5px system-ui, sans-serif";
+        const lowPulse = rem <= 4.0 && celTick % 2 === 0;
+        ctx.font = "900 9.5px ui-monospace, monospace";
         const label = `${pk.name} ${rem.toFixed(1)}s`;
-        const tw = ctx.measureText(label).width + 14;
-        ctx.fillStyle = lowPulse ? "rgba(127, 29, 29, 0.9)" : "rgba(8, 12, 26, 0.86)";
-        ctx.strokeStyle = lowPulse ? "#fca5a5" : pk.color;
-        ctx.lineWidth = 1.25;
-        ctx.beginPath(); ctx.roundRect(pkX, pkY, tw, 19, 4); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-        ctx.fillRect(pkX + 3, pkY + 14, tw - 6, 3);
-        ctx.fillStyle = lowPulse ? "#f87171" : pk.color;
-        ctx.fillRect(pkX + 3, pkY + 14, (tw - 6) * pct, 3);
-        ctx.fillStyle = lowPulse ? "#fecaca" : pk.color;
-        ctx.fillText(label, pkX + 7, pkY + 11);
-        pkX += tw + 5;
+        const tw = ctx.measureText(label).width + 16;
+        ctx.fillStyle = lowPulse ? ORBITALS.coral : ORBITALS.cream;
+        ctx.strokeStyle = ORBITALS.ink;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(pkX, pkY, tw, 20, 5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = ORBITALS.crt;
+        ctx.fillRect(pkX + 4, pkY + 14.5, tw - 8, 3);
+        ctx.fillStyle = lowPulse ? ORBITALS.butter : pk.color;
+        ctx.fillRect(pkX + 4, pkY + 14.5, (tw - 8) * pct, 3);
+        ctx.fillStyle = lowPulse ? ORBITALS.creamHi : ORBITALS.ink;
+        ctx.fillText(label, pkX + 8, pkY + 11.5);
+        pkX += tw + 6;
       }
     }
 
@@ -2886,28 +3288,36 @@ export class GameRenderer {
     const alpha = Math.min(1, bn.timer * 2.5, (bn.duration - bn.timer) * 4 + 0.2);
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-    ctx.fillStyle = "rgba(8, 10, 20, 0.80)";
-    ctx.fillRect(0, ARENA_H * 0.42 - 44, ARENA_W, 96);
-    ctx.fillStyle = bn.color;
-    ctx.fillRect(0, ARENA_H * 0.42 - 44, ARENA_W, 3);
-    ctx.fillRect(0, ARENA_H * 0.42 + 49, ARENA_W, 3);
+    // 1980s OVA Title Card Ribbon (warm plum band + cream & coral pinstripes!)
+    ctx.fillStyle = "rgba(28, 20, 48, 0.88)";
+    ctx.fillRect(0, ARENA_H * 0.42 - 46, ARENA_W, 100);
+    ctx.fillStyle = ORBITALS.cream;
+    ctx.fillRect(0, ARENA_H * 0.42 - 46, ARENA_W, 4);
+    ctx.fillRect(0, ARENA_H * 0.42 + 50, ARENA_W, 4);
+    ctx.fillStyle = ORBITALS.coral;
+    ctx.fillRect(0, ARENA_H * 0.42 - 42, ARENA_W, 2.5);
+    ctx.fillRect(0, ARENA_H * 0.42 + 47.5, ARENA_W, 2.5);
 
     ctx.textAlign = "center";
-    ctx.fillStyle = bn.color;
-    ctx.font = "900 32px system-ui, sans-serif";
+    ctx.font = "italic 900 34px system-ui, sans-serif";
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.strokeText(bn.text, ARENA_W * 0.5, ARENA_H * 0.42 + 2);
+    ctx.fillStyle = ORBITALS.butter;
     ctx.fillText(bn.text, ARENA_W * 0.5, ARENA_H * 0.42 + 2);
     if (bn.sub) {
-      ctx.fillStyle = "#e2e8f0";
-      ctx.font = "600 18px system-ui, sans-serif";
+      ctx.fillStyle = ORBITALS.creamHi;
+      ctx.font = "700 18px system-ui, sans-serif";
       ctx.fillText(bn.sub, ARENA_W * 0.5, ARENA_H * 0.42 + 34);
     }
     ctx.restore();
   }
 
   /**
-   * Full-Canvas 1990s Japanese Mecha Anime OVA Cutscene Player!
-   * Renders widescreen cel art with Ken Burns camera motion, anime letterbox,
-   * expressive cockpit/villain portrait with scanlines, typewriter dialogue, and prompt.
+   * Full-Canvas 1988 Japanese Mecha Anime OVA Cutscene Player (Orbitals Aesthetic)!
+   * Renders widescreen hand-painted gouache cel art with Ken Burns camera motion,
+   * OVA-88 REC ● 24FPS broadcast stamp, chunky cassette-futurism dialogue console,
+   * and warm vintage yellow outlined VHS/LaserDisc anime subtitles + 35mm film pass.
    */
   renderCutscene(cutscene, activeDevice = "keyboard") {
     if (!cutscene) return;
@@ -2921,12 +3331,13 @@ export class GameRenderer {
     const episodeText = line.episode || data.episode;
     const titleText = line.title || data.title;
     const slideFade = Math.min(1, lineElapsed / 0.35);
+    const celTick = Math.floor(elapsed * 12);
 
     ctx.save();
-    ctx.fillStyle = "#04060e";
+    ctx.fillStyle = ORBITALS.crtDeep;
     ctx.fillRect(0, 0, ARENA_W, ARENA_H);
 
-    // 1. Widescreen 1990s Anime Artwork with smooth Ken Burns pan/zoom per slide!
+    // 1. Widescreen 1980s Hand-Painted OVA Artwork with smooth Ken Burns pan/zoom!
     const bgImg = this.assets[bgKey];
     const panT = Math.min(1, lineElapsed / 9.5);
     const dir = lineIndex % 2 === 0 ? 1 : -1;
@@ -2944,106 +3355,106 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Subtle atmospheric vignette + dynamic anime speedlines along edges
+    // Warm plum 35mm cinema lens vignette
     const vig = ctx.createRadialGradient(ARENA_W * 0.5, ARENA_H * 0.44, 240, ARENA_W * 0.5, ARENA_H * 0.48, 760);
-    vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(4,6,14,0.68)");
+    vig.addColorStop(0, "rgba(28, 20, 48, 0)");
+    vig.addColorStop(1, "rgba(28, 20, 48, 0.58)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, ARENA_W, ARENA_H);
 
-    ctx.strokeStyle = "rgba(255, 250, 220, 0.08)";
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 14; i++) {
-      const y = ((i * 53 + elapsed * 240) % (ARENA_H - 180)) + 64;
-      const len = 110 + (i % 4) * 70;
-      const x0 = ((i * 313 + elapsed * 880) % (ARENA_W + 260)) - 130;
-      ctx.beginPath();
-      ctx.moveTo(x0, y);
-      ctx.lineTo(x0 + len, y);
-      ctx.stroke();
-    }
-
-    // 2. Cinema Top Letterbox Bar + Episode Title
-    ctx.fillStyle = "rgba(5, 7, 15, 0.92)";
+    // 2. Vintage 1988 OVA Top Broadcast Header Bar
+    ctx.fillStyle = "rgba(26, 19, 46, 0.94)";
     ctx.fillRect(0, 0, ARENA_W, 56);
-    ctx.fillStyle = "#eab538";
-    ctx.fillRect(0, 54, ARENA_W, 2);
+    ctx.fillStyle = ORBITALS.cream;
+    ctx.fillRect(0, 54, ARENA_W, 2.5);
+    ctx.fillStyle = ORBITALS.coral;
+    ctx.fillRect(0, 51.5, ARENA_W, 2.5);
 
-    ctx.fillStyle = "#eab538";
-    ctx.font = "900 13px system-ui, sans-serif";
-    ctx.fillText(episodeText, 28, 24);
-    ctx.fillStyle = "#fff6dc";
+    ctx.fillStyle = ORBITALS.mint;
+    ctx.font = "900 12px ui-monospace, 'Cascadia Mono', monospace";
+    ctx.fillText(`OVA-88 // ${episodeText}`, 28, 23);
+    ctx.fillStyle = ORBITALS.creamHi;
     ctx.font = "italic 900 21px system-ui, sans-serif";
     ctx.fillText(titleText, 28, 46);
 
-    // 3. Bottom Retro Anime Visual-Novel / SRW Dialogue Box + Expressive Cockpit Portrait
-    const boxY = ARENA_H - 194;
-    const boxH = 172;
-    const boxX = 36;
-    const boxW = ARENA_W - 72;
+    // Top-right vintage 1988 LaserDisc REC ● 24FPS stamp
+    const recOn = celTick % 2 === 0;
+    ctx.textAlign = "right";
+    ctx.fillStyle = recOn ? ORBITALS.coral : "#7a2c38";
+    ctx.font = "900 12px ui-monospace, monospace";
+    ctx.fillText("● REC  24FPS  STEREO HI-FI", ARENA_W - 210, 34);
+    ctx.textAlign = "left";
 
-    ctx.fillStyle = "rgba(7, 10, 22, 0.92)";
-    ctx.fillRect(boxX, boxY, boxW, boxH);
-    ctx.strokeStyle = line.speaker.color;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(boxX, boxY, boxW, boxH);
+    // 3. Bottom Chunky Cassette-Futurism Dialogue Console + Expressive 1980s Cel Portrait
+    const boxY = ARENA_H - 196;
+    const boxH = 176;
+    const boxX = 34;
+    const boxW = ARENA_W - 68;
 
-    // Corner anime accent brackets
-    ctx.fillStyle = "#eab538";
-    ctx.fillRect(boxX - 2, boxY - 2, 22, 4);
-    ctx.fillRect(boxX + boxW - 20, boxY - 2, 22, 4);
+    this._drawCassetteChassis(ctx, boxX, boxY, boxW, boxH, 12, ORBITALS.coral);
 
-    // Portrait frame (left for hero pilot, right for villain Monopoly Baron!)
-    const pSize = 148;
+    // Recessed deep-plum LaserDisc CRT screen inside the cream bezel
+    ctx.fillStyle = ORBITALS.crt;
+    ctx.strokeStyle = ORBITALS.ink;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(boxX + 10, boxY + 10, boxW - 20, boxH - 20, 7); ctx.fill(); ctx.stroke();
+
+    // Portrait frame (left for hero pilot, right for villain!)
+    const pSize = 144;
     const isRight = line.side === "right";
-    const portX = isRight ? boxX + boxW - pSize - 14 : boxX + 14;
-    const portY = boxY + 12;
+    const portX = isRight ? boxX + boxW - pSize - 18 : boxX + 18;
+    const portY = boxY + 16;
     const pImg = this.assets[line.speaker.portrait];
     if (pImg) {
       ctx.save();
+      ctx.beginPath(); ctx.roundRect(portX, portY, pSize, pSize, 6); ctx.clip();
       ctx.drawImage(pImg, portX, portY, pSize, pSize);
-      // Subtle cockpit CRT scanlines over portrait
-      ctx.fillStyle = "rgba(56, 242, 255, 0.06)";
+      ctx.fillStyle = "rgba(75, 227, 196, 0.06)";
       for (let sy = portY; sy < portY + pSize; sy += 4) ctx.fillRect(portX, sy, pSize, 1);
-      ctx.strokeStyle = line.speaker.color;
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(portX, portY, pSize, pSize);
       ctx.restore();
+      ctx.strokeStyle = ORBITALS.cream;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.roundRect(portX, portY, pSize, pSize, 6); ctx.stroke();
     }
 
     // Speaker Nameplate + Callsign
-    const textX = isRight ? boxX + 26 : boxX + pSize + 36;
-    const textMaxW = boxW - pSize - 66;
-    ctx.fillStyle = line.speaker.color;
+    const textX = isRight ? boxX + 28 : boxX + pSize + 38;
+    const textMaxW = boxW - pSize - 74;
+    ctx.fillStyle = ORBITALS.coral;
     ctx.font = "900 18px system-ui, sans-serif";
-    ctx.fillText(line.speaker.name, textX, boxY + 38);
+    ctx.fillText(line.speaker.name, textX, boxY + 40);
     const nameW = ctx.measureText(line.speaker.name).width;
 
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "700 12.5px system-ui, sans-serif";
-    ctx.fillText(`// ${line.speaker.callsign}`, textX + nameW + 14, boxY + 37);
+    ctx.fillStyle = ORBITALS.mint;
+    ctx.font = "800 12.5px ui-monospace, monospace";
+    ctx.fillText(`// ${line.speaker.callsign}`, textX + nameW + 14, boxY + 39);
 
-    // Divider line
-    ctx.fillStyle = "rgba(234, 181, 56, 0.35)";
-    ctx.fillRect(textX, boxY + 49, textMaxW, 1.5);
+    // Warm cream divider line
+    ctx.fillStyle = "rgba(244, 236, 214, 0.28)";
+    ctx.fillRect(textX, boxY + 50, textMaxW, 1.5);
 
-    // Typewriter Dialogue Text
+    // Vintage 1980s LaserDisc Anime Subtitles (warm butter-yellow with crisp deep-plum ink contour!)
     const shownText = line.text.slice(0, Math.floor(charCount));
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "600 22px system-ui, sans-serif";
+    ctx.font = "700 22px system-ui, sans-serif";
+    ctx.fillStyle = ORBITALS.ink;
+    this._drawWrappedText(ctx, shownText, textX + 2, boxY + 86, textMaxW, 31);
+    ctx.fillStyle = "#ffe992";
     this._drawWrappedText(ctx, shownText, textX, boxY + 84, textMaxW, 31);
 
-    // Auto-playing cinema scene footer (Enter/Space/Start skips cleanly WITHOUT breaking fullscreen!)
+    // Auto-playing cinema scene footer
     const skipHint = activeDevice === "gamepad" ? "AUTO-PLAYING  •  [START / A] SKIP" : "AUTO-PLAYING  •  [ENTER / SPACE] SKIP";
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "800 13px system-ui, sans-serif";
+    ctx.fillStyle = ORBITALS.creamShade;
+    ctx.font = "800 12.5px ui-monospace, monospace";
     ctx.textAlign = "right";
     ctx.fillText(
-      `SCENE ${lineIndex + 1}/${data.lines.length}   •   ${skipHint}`,
+      `REEL ${lineIndex + 1}/${data.lines.length}   •   ${skipHint}`,
       textX + textMaxW,
-      boxY + boxH - 16
+      boxY + boxH - 18
     );
     ctx.textAlign = "left";
     ctx.restore();
+
+    // Apply 35mm analog film grain & warm coral optical halation to cutscenes too!
+    if (this.look === "orbitals") this._applyOrbitalsFilmPass(ctx, Math.floor(elapsed * 60));
   }
 }

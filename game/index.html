@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#05070f">
 <link rel="icon" href="data:,">
-<title>DEFENDING UTOPIA — 3-Stage Transforming Mecha Campaign</title>
+<title>DEFENDING UTOPIA — ORBITALS 1988 OVA Edition</title>
 <style>
   :root {
     --bg: #05070f;
@@ -636,6 +636,13 @@
     transition: transform 0.14s, box-shadow 0.14s, border-color 0.14s;
   }
   .branch-card:hover { transform: translateY(-3px); }
+  .branch-repick { margin-top: 16px; padding: 14px 18px; border: 2px solid #facc15; border-radius: 14px; background: rgba(15, 10, 20, 0.88); text-align: center; max-width: 740px; }
+  .branch-repick .repick-msg { font-weight: 800; font-size: 17px; color: #fde047; letter-spacing: 0.02em; }
+  .branch-repick .repick-sub { margin: 6px 0 10px; font-size: 13px; letter-spacing: 0.18em; color: #fca5a5; }
+  .branch-repick .repick-pilots { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .repick-pilot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; width: 104px; border: 2px solid rgba(255, 255, 255, 0.18); border-radius: 10px; background: rgba(255, 255, 255, 0.04); color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .repick-pilot img { width: 84px; height: 84px; border-radius: 8px; object-fit: cover; }
+  .repick-pilot.focused, .repick-pilot:hover { border-color: #fde047; box-shadow: 0 0 16px rgba(253, 224, 71, 0.45); }
   .branch-card.rev { border-color: #ef4444; box-shadow: 0 0 24px rgba(239, 68, 68, 0.35); }
   .branch-card.cnt { border-color: #facc15; box-shadow: 0 0 24px rgba(250, 204, 21, 0.30); }
   .branch-card.focused {
@@ -771,11 +778,42 @@
   @container (max-height: 400px) {
     .pause-card { width: 98cqw; max-height: 100cqh; }
     .pause-menu { padding: 6px 12px; gap: 1px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 6px; row-gap: 3px; align-content: center; }
-    .pause-menu h3, .pause-info, .pause-btn { grid-column: 1 / -1; }
+    .pause-menu h3, .pause-info, .pause-menu .pause-btn { grid-column: 1 / -1; }
     .pause-info { margin: 0; }
     .pause-gap, .pause-keys { display: none; }
     .pause-btn { padding: 4px 10px; font-size: 12px; line-height: 1.35; }
-    .pause-btn[data-pause-act^="restart_"], .pause-btn[data-pause-act="controls"], .pause-btn[data-pause-act="title"] { grid-column: auto; }
+    .pause-menu .pause-btn:is([data-pause-act^="restart_"], [data-pause-act="controls"], [data-pause-act="title"]) { grid-column: auto; white-space: nowrap; padding: 4px 8px; }
+    .pause-menu { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  }
+
+  @container (max-width: 520px) {
+    .pause-card { grid-template-columns: minmax(0, 1fr); }
+    .pause-hero { display: none; }
+  }
+
+  /* SONG CHOOSER (rows share the pause menu look) */
+  #songs-overlay { padding: 4px; background: rgba(4, 6, 14, 0.82); backdrop-filter: blur(5px); container-type: size; }
+  .songs-card {
+    width: min(860px, 96cqw); max-height: 98cqh; display: flex; flex-direction: column; gap: clamp(3px, 1.4cqh, 10px); text-align: left;
+    background: linear-gradient(160deg, #10182f, #090d1b); border: 2px solid #eab538; padding: clamp(6px, 3cqh, 20px) clamp(8px, 2.4cqw, 22px);
+  }
+  .songs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .songs-head h3 { margin: 0; font-size: clamp(16px, 5cqh, 30px); line-height: 1; font-weight: 900; font-style: italic; color: #fff4d6; white-space: nowrap; }
+  #songs-note { color: #a9b6d6; font-weight: 600; font-size: clamp(10px, 2.2cqh, 14px); text-align: right; }
+  #songs-note.warn { color: #fca5a5; }
+  #songs-list { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2px, 0.8cqh, 5px) 6px; overflow-y: auto; min-height: 0; }
+  .song-cell { min-width: 0; }
+  .song-name { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .song-name i { flex: none; width: 0.95em; height: 0.95em; border: 2px solid #eab538; background: #eab538; box-shadow: inset 0 0 0 2px #10182f; }
+  .song-cell.off { color: #8290b3; }
+  .song-cell.off .song-name i { border-color: #56648a; background: none; }
+  .song-cell.playing .song-name::after { content: "♪"; color: #ffe49c; }
+  .song-cell .pause-side { flex: none; }
+  @container (max-width: 520px) {
+    .songs-head { display: block; }
+    #songs-note { display: block; text-align: left; margin-top: 4px; }
+    #songs-list { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .song-cell { padding: 5px 8px; font-size: 12px; flex-wrap: wrap; gap: 0 8px; }
   }
 
   /* COLLAPSIBLE TEST & ANIME SCENE DRAWER (T or Controller Select) */
@@ -913,7 +951,10 @@
     .home-title .ht-top { font-size: 24px; }
     .home-title .ht-main { font-size: 40px; }
     .home-sub { display: none; }
-    .home-menu-list { margin-top: 10px; }
+    .home-menu-list { margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+    .home-menu-list .home-cta, .home-row-split { grid-column: 1 / -1; }
+    .home-menu-list > .home-row .row-meta { display: none; }
+    .home-bottom-bar { position: absolute; right: 16px; bottom: 10px; flex-direction: column; align-items: flex-end; }
     .home-cta { min-height: 40px; padding: 8px 14px; margin-bottom: 6px; font-size: 14px; }
     .home-row { min-height: 34px; padding: 6px 4px; font-size: 13px; }
     .hangar-shell { padding: 8px 16px 10px; gap: 8px; }
@@ -932,6 +973,280 @@
     .t-btn-bomb { width: 68px; height: 68px; font-size: 11px; }
     .t-btn-focus { width: 50px; height: 50px; font-size: 9.5px; }
     .promo-banner { display: none; }
+  }
+  /* ============================================================================
+     ORBITALS 1988 JAPANESE OVA EDITION — CASSETTE-FUTURISM & ANIMATION SETTEI UI
+     Warm Ivory Plastic (#f4ecd6) · Deep Plum Cel Ink (#1c1430) · Coral (#ff5a4f)
+     ============================================================================ */
+  :root {
+    --bg: #161026;
+    --panel: rgba(26, 19, 46, 0.96);
+    --border: #3d2e66;
+    --gold: #ffe066;
+    --cyan: #4be3c4;
+    --green: #4be3c4;
+    --red: #ff5a4f;
+    --text: #fff9ec;
+    --muted: #cfc4e3;
+    --orb-ink: #1c1430;
+    --orb-cream: #f4ecd6;
+    --orb-cream-shade: #e2d4b5;
+    --orb-cream-hi: #fffaf0;
+    --orb-crt: #1a132e;
+    --orb-coral: #ff5a4f;
+    --orb-amber: #ff9e2c;
+    --orb-butter: #ffe066;
+    --orb-mint: #4be3c4;
+  }
+
+  body { background: var(--bg); }
+  .topbar {
+    background: linear-gradient(90deg, #24173f 0%, #1a132e 55%, #2a183b 100%);
+    border-bottom: 2px solid var(--orb-ink);
+    box-shadow: inset 0 -1px 0 rgba(244, 236, 214, 0.25);
+  }
+  .topbar h1 { color: var(--orb-cream-hi); font-style: italic; letter-spacing: 0.08em; }
+  .home-link {
+    background: var(--orb-cream); color: var(--orb-ink); border: 2px solid var(--orb-ink);
+    box-shadow: 2px 2px 0 rgba(28, 20, 48, 0.7); border-radius: 6px;
+  }
+  .home-link:hover { background: var(--orb-butter); color: var(--orb-ink); border-color: var(--orb-ink); }
+  .viewport-shell {
+    background: radial-gradient(circle at 50% 42%, #2d1f4d 0%, #161026 84%);
+  }
+  .stage-wrap {
+    border: 3px solid var(--orb-cream);
+    border-radius: 10px;
+    box-shadow: 0 0 0 2px var(--orb-ink), 0 18px 54px rgba(15, 9, 30, 0.85);
+    background: #161026;
+  }
+  body.on-home .topbar {
+    background: rgba(24, 17, 42, 0.94);
+    border-bottom: 2px solid rgba(244, 236, 214, 0.22);
+  }
+
+  /* --- TITLE SCREEN: 1988 JAPANESE OVA BOX-ART & CASSETTE-FUTURISM MENU --- */
+  #start-overlay.home-overlay { background: #1a132e; }
+  .title-bg-img {
+    object-position: 66% 46%;
+    filter: contrast(1.03) saturate(1.10);
+  }
+  .title-vignette {
+    background:
+      linear-gradient(98deg, rgba(28, 20, 48, 0.88) 0%, rgba(34, 22, 58, 0.66) 29%, rgba(44, 24, 62, 0.18) 50%, rgba(28, 20, 48, 0) 70%, rgba(28, 20, 48, 0.26) 100%),
+      linear-gradient(180deg, rgba(28, 20, 48, 0.32) 0%, rgba(28, 20, 48, 0) 18%, rgba(28, 20, 48, 0) 78%, rgba(24, 16, 42, 0.68) 100%);
+  }
+  .title-scanlines {
+    opacity: 0.065;
+    background: repeating-linear-gradient(180deg, rgba(255,250,240,0) 0 2px, rgba(28,20,48,0.8) 2px 4px);
+  }
+  .ova-rec-stamp {
+    position: absolute; top: 18px; right: 26px; z-index: 4;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 12px; border-radius: 6px;
+    background: rgba(26, 19, 46, 0.82); border: 2px solid var(--orb-cream);
+    box-shadow: 3px 3px 0 var(--orb-ink);
+    font: 900 11px/1 ui-monospace, 'Cascadia Mono', monospace; letter-spacing: 0.12em;
+    color: var(--orb-cream-hi);
+  }
+  @keyframes recBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
+  .ova-rec-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--orb-coral);
+    box-shadow: 0 0 8px var(--orb-coral); animation: recBlink 1s steps(2, end) infinite;
+  }
+  .home-eyebrow {
+    font-family: ui-monospace, 'Cascadia Mono', monospace;
+    font-size: 10.5px; font-weight: 900; letter-spacing: 0.14em; white-space: nowrap;
+    color: var(--orb-mint);
+    background: rgba(26, 19, 46, 0.78); border: 1.5px solid var(--orb-cream);
+    padding: 4px 11px; border-radius: 999px; width: fit-content;
+    box-shadow: 2px 2px 0 var(--orb-ink);
+  }
+  .home-eyebrow::before {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--orb-coral);
+  }
+  .home-title {
+    margin-top: 6px;
+    text-shadow: 4px 4px 0 var(--orb-ink), 0 12px 30px rgba(28, 20, 48, 0.72);
+  }
+  .home-title .ht-top {
+    color: var(--orb-cream-hi);
+    -webkit-text-stroke: 1.5px var(--orb-ink);
+    letter-spacing: 0.08em;
+  }
+  .home-title .ht-main {
+    background: linear-gradient(180deg, #fff8dc 0%, #ffe066 44%, #ff5a4f 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(4px 4px 0 var(--orb-ink)) drop-shadow(0 0 18px rgba(255, 90, 79, 0.35));
+  }
+  .home-sub {
+    color: var(--orb-cream); font-weight: 600;
+    text-shadow: 1.5px 1.5px 0 var(--orb-ink);
+  }
+  .home-cta {
+    border-radius: 8px; border: 2.5px solid var(--orb-ink);
+    background: linear-gradient(180deg, #ff7a68 0%, #ff5a4f 60%, #e5433a 100%);
+    color: var(--orb-cream-hi);
+    box-shadow: 4px 4px 0 var(--orb-ink), inset 0 2px 0 rgba(255, 250, 240, 0.45);
+  }
+  .home-cta .cta-right, .home-cta .cta-arrow { color: var(--orb-butter); }
+  .home-cta:hover, .home-cta.focused {
+    transform: translate(-1px, -2px); filter: brightness(1.06);
+    background: linear-gradient(180deg, #ffe784 0%, #ff9e2c 100%);
+    color: var(--orb-ink);
+    box-shadow: 5px 5px 0 var(--orb-ink), 0 0 0 2px var(--orb-cream-hi);
+  }
+  .home-cta:hover .cta-right, .home-cta.focused .cta-right,
+  .home-cta:hover .cta-arrow, .home-cta.focused .cta-arrow { color: var(--orb-ink); }
+  .home-row {
+    border-bottom: 1.5px solid rgba(244, 236, 214, 0.22);
+    color: var(--orb-cream-hi);
+  }
+  .home-row::before { background: var(--orb-coral); width: 4px; }
+  .home-row .row-meta { color: var(--orb-butter); font-family: ui-monospace, monospace; font-size: 11.5px; }
+  .home-row:hover, .home-row.focused {
+    color: var(--orb-butter);
+    border-bottom-color: var(--orb-coral);
+    background: linear-gradient(90deg, rgba(255, 90, 79, 0.24), rgba(255, 90, 79, 0));
+  }
+  .title-bgm-pill {
+    background: var(--orb-cream); color: var(--orb-ink);
+    border: 2.5px solid var(--orb-ink); border-radius: 8px;
+    box-shadow: 3px 3px 0 var(--orb-ink);
+    font-family: ui-monospace, 'Cascadia Mono', monospace; font-weight: 900;
+  }
+  .title-bgm-pill:hover { background: var(--orb-butter); border-color: var(--orb-ink); }
+  .title-bgm-pill .bgm-eq i { background: var(--orb-coral); }
+
+  /* --- PILOT HANGAR: 1980s STUDIO "SETTEI" PRODUCTION CEL SHEET --- */
+  #hangar-overlay.hangar-overlay { background: #1e1535; }
+  .hangar-bg-img { filter: brightness(0.62) contrast(1.04) saturate(1.12); }
+  .hangar-vignette {
+    background:
+      radial-gradient(ellipse at 50% 48%, rgba(255, 224, 102, 0.28) 0%, rgba(28, 20, 48, 0) 48%),
+      linear-gradient(90deg, rgba(28, 20, 48, 0.82) 0%, rgba(28, 20, 48, 0.25) 30%, rgba(28, 20, 48, 0.14) 50%, rgba(28, 20, 48, 0.28) 72%, rgba(28, 20, 48, 0.82) 100%),
+      linear-gradient(180deg, rgba(28, 20, 48, 0.56) 0%, rgba(28, 20, 48, 0.04) 22%, rgba(28, 20, 48, 0.06) 72%, rgba(22, 15, 38, 0.90) 100%);
+  }
+  .settei-pegbar {
+    display: flex; align-items: center; justify-content: center; gap: 38px;
+    height: 16px; margin-bottom: -4px; opacity: 0.72; pointer-events: none;
+  }
+  .settei-pegbar .peg-hole {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: rgba(244, 236, 214, 0.22); border: 1.5px solid var(--orb-cream);
+  }
+  .settei-pegbar .peg-slot {
+    width: 44px; height: 10px; border-radius: 5px;
+    background: rgba(244, 236, 214, 0.22); border: 1.5px solid var(--orb-cream);
+  }
+  .hangar-head {
+    border-bottom: 2px solid rgba(244, 236, 214, 0.32);
+    padding-bottom: 8px;
+  }
+  .hangar-back-btn {
+    background: var(--orb-cream); color: var(--orb-ink); border: 2px solid var(--orb-ink);
+    box-shadow: 2px 2px 0 var(--orb-ink); border-radius: 7px; font-weight: 900;
+  }
+  .hangar-back-btn:hover { background: var(--orb-butter); color: var(--orb-ink); border-color: var(--orb-ink); }
+  .hangar-head-titles .eyebrow { color: var(--orb-mint); font-family: ui-monospace, monospace; }
+  .hangar-head-titles h2 { color: var(--orb-cream-hi); text-shadow: 2px 2px 0 var(--orb-ink); }
+  .hangar-mode-pill {
+    background: var(--orb-cream); color: var(--orb-ink);
+    border: 2px solid var(--orb-ink); box-shadow: 2px 2px 0 var(--orb-ink);
+    font-family: ui-monospace, monospace;
+  }
+  .spot-portrait-frame {
+    border: 3px solid var(--orb-cream); border-radius: 10px;
+    box-shadow: 0 0 0 2px var(--orb-ink), 5px 5px 0 var(--orb-ink);
+  }
+  .spot-code {
+    display: inline-block; padding: 2px 8px; border-radius: 4px;
+    background: var(--orb-mint); color: var(--orb-ink);
+    font-family: ui-monospace, monospace; font-weight: 900;
+    border: 1.5px solid var(--orb-ink);
+  }
+  .spot-name { color: var(--orb-cream-hi); text-shadow: 3px 3px 0 var(--orb-ink); }
+  .spot-quote { color: var(--orb-cream); text-shadow: 1.5px 1.5px 0 var(--orb-ink); }
+  .spot-specs {
+    background: var(--orb-cream); color: var(--orb-ink);
+    border: 2.5px solid var(--orb-ink); border-right: 6px solid var(--orb-coral);
+    border-radius: 10px; box-shadow: 4px 4px 0 var(--orb-ink);
+    backdrop-filter: none;
+  }
+  .spot-spec-k { color: var(--orb-coral); font-family: ui-monospace, monospace; font-weight: 900; }
+  .spot-spec-v { color: var(--orb-ink); font-weight: 800; }
+  .spot-launch-btn {
+    border-radius: 8px; border: 2.5px solid var(--orb-ink);
+    background: linear-gradient(180deg, #ff7a68 0%, #ff5a4f 60%, #e5433a 100%);
+    color: var(--orb-cream-hi);
+    box-shadow: 4px 4px 0 var(--orb-ink);
+  }
+  .spot-launch-btn:hover {
+    background: linear-gradient(180deg, #ffe784 0%, #ff9e2c 100%);
+    color: var(--orb-ink);
+    box-shadow: 5px 5px 0 var(--orb-ink), 0 0 0 2px var(--orb-cream-hi);
+  }
+  .spotlight-ring {
+    border: 2px dashed rgba(244, 236, 214, 0.55);
+    background: radial-gradient(ellipse at center, rgba(255, 224, 102, 0.38) 0%, rgba(75, 227, 196, 0.16) 45%, rgba(0, 0, 0, 0) 76%);
+  }
+  .spot-mech-img {
+    filter: drop-shadow(0 18px 26px rgba(28, 20, 48, 0.72)) drop-shadow(0 0 22px rgba(255, 224, 102, 0.28));
+  }
+  .leader-card {
+    background: var(--orb-cream); color: var(--orb-ink);
+    border: 2.5px solid var(--orb-ink); border-radius: 10px;
+    box-shadow: 3px 3px 0 var(--orb-ink); backdrop-filter: none;
+  }
+  .leader-card::before { background: var(--orb-coral); height: 4px; top: 0; left: 0; right: 0; border-radius: 7px 7px 0 0; }
+  .leader-card:hover { background: var(--orb-cream-hi); border-color: var(--orb-ink); transform: translateY(-2px); }
+  .leader-card.active {
+    background: var(--orb-butter); border-color: var(--orb-ink);
+    box-shadow: 4px 4px 0 var(--orb-ink), 0 0 0 2px var(--orb-coral);
+  }
+  .leader-card h3 { color: var(--orb-ink); font-weight: 900; }
+  .leader-card .ship { color: #543e86; font-family: ui-monospace, monospace; font-weight: 800; }
+  .leader-card .card-art img.pilot { border: 2px solid var(--orb-ink); }
+  .leader-card.locked {
+    background: rgba(34, 24, 58, 0.88); color: #b5a8ce; border-color: rgba(244, 236, 214, 0.28);
+  }
+  .leader-card.locked h3 { color: #d4c8e8; }
+  .leader-card.locked .ship { color: #9c8db8; }
+
+  /* --- CASSETTE-FUTURISM TUTORIAL, PAUSE & CONTROLS MODALS --- */
+  .tutorial-panel {
+    background: var(--orb-cream); color: var(--orb-ink);
+    border: 3px solid var(--orb-ink); border-radius: 12px;
+    box-shadow: 5px 5px 0 var(--orb-ink); backdrop-filter: none;
+  }
+  .tut-title { color: var(--orb-ink); font-weight: 900; }
+  .tut-caption { color: #362857; font-weight: 600; }
+  .tut-count { color: #5b4886; }
+  .tut-btn {
+    background: var(--orb-crt); color: var(--orb-cream-hi); border: 2px solid var(--orb-ink);
+  }
+  .tut-btn.primary { background: var(--orb-coral); color: var(--orb-cream-hi); border: 2px solid var(--orb-ink); }
+  .modal-card {
+    background: var(--orb-crt); border: 3px solid var(--orb-cream);
+    box-shadow: 0 0 0 2px var(--orb-ink), 8px 8px 0 var(--orb-ink);
+  }
+  .pause-card {
+    background: var(--orb-cream); padding: 4px;
+    box-shadow: 8px 8px 0 var(--orb-ink);
+  }
+  .pause-menu { background: linear-gradient(160deg, #24193f, #18112b); }
+  .pause-btn.active {
+    background: linear-gradient(90deg, rgba(255, 90, 79, 0.42), rgba(255, 90, 79, 0.08));
+    border-left-color: var(--orb-butter); color: var(--orb-cream-hi);
+  }
+  .skip-scene-btn {
+    background: var(--orb-cream); color: var(--orb-ink);
+    border: 2.5px solid var(--orb-ink); box-shadow: 3px 3px 0 var(--orb-ink);
+    font-family: ui-monospace, monospace;
+  }
+  .promo-banner {
+    background: linear-gradient(90deg, #1b1330 0%, #26183f 50%, #1b1530 100%);
+    border-top: 2px solid var(--orb-ink);
   }
 </style>
 </head>
@@ -1020,8 +1335,9 @@
           <div class="title-scanlines"></div>
         </div>
         <div class="home-stage">
+          <div class="ova-rec-stamp" aria-hidden="true"><span class="ova-rec-dot"></span>OVA-88 · 24FPS · STEREO</div>
           <div class="home-col">
-            <div class="home-eyebrow">Year 2199 · 1990s Mecha Bullet-Hell</div>
+            <div class="home-eyebrow">OVA-88 · ORBITALS EDITION · ユートピア防衛戦</div>
             <h2 class="home-title">
               <span class="ht-top">DEFENDING</span>
               <span class="ht-main">UTOPIA</span>
@@ -1043,6 +1359,14 @@
               <button id="btn-title-controls" class="home-row" type="button">
                 <span>Controls &amp; Gamepad</span>
                 <span id="controls-sub" class="row-meta">Setup ↗</span>
+              </button>
+              <button id="btn-home-songs" class="home-row" type="button">
+                <span>Choose Songs</span>
+                <span id="home-songs-state" class="row-meta"></span>
+              </button>
+              <button id="btn-home-bgset" class="home-row" type="button" title="Switch the stage backgrounds between the Cel and the Soft set (reloads)">
+                <span>Backgrounds</span>
+                <span id="home-bgset-state" class="row-meta">Cel</span>
               </button>
               <div class="home-row-split">
                 <button id="btn-home-kb" class="home-row" type="button" title="Toggle Millennial (WASD) or Boomer (Arrows) keyboard layout">
@@ -1083,11 +1407,14 @@
           <div id="hangar-vignette" class="hangar-vignette"></div>
         </div>
         <div class="hangar-shell">
+          <div class="settei-pegbar" aria-hidden="true">
+            <span class="peg-hole"></span><span class="peg-slot"></span><span class="peg-hole"></span>
+          </div>
           <header class="hangar-head">
             <div class="hangar-head-left">
               <button id="btn-hangar-back" class="hangar-back-btn" type="button">← Back</button>
               <div class="hangar-head-titles">
-                <div class="eyebrow" id="hangar-eyebrow">VANGUARD HANGAR</div>
+                <div class="eyebrow" id="hangar-eyebrow">SETTEI MODEL SHEET · VANGUARD HANGAR</div>
                 <h2 id="hangar-title">SELECT YOUR PILOT</h2>
               </div>
             </div>
@@ -1190,6 +1517,16 @@
                 <div class="desc pilot-desc">Unlock in New Game+</div>
               </div>
             </button>
+            <button class="leader-card locked" data-pick-leader="trotsky" type="button">
+              <div class="card-art">
+                <img class="pilot" src="assets/portrait_trotsky.webp" alt="Locked Mystery Pilot">
+              </div>
+              <div class="card-meta">
+                <h3 class="pilot-name">6. CLASSIFIED</h3>
+                <div class="ship pilot-ship">NG+ SECRET UNIT</div>
+                <div class="desc pilot-desc">Unlock in New Game+</div>
+              </div>
+            </button>
           </div>
         </div>
       </div>
@@ -1211,6 +1548,11 @@
             <span class="select-pill">PRESS ← / → OR D-PAD TO SELECT</span>
           </button>
         </div>
+        <div id="branch-repick" class="branch-repick hidden">
+          <div id="branch-repick-msg" class="repick-msg"></div>
+          <div class="repick-sub">SELECT A NEW PILOT</div>
+          <div id="branch-repick-pilots" class="repick-pilots"></div>
+        </div>
         <div class="title-hint" style="margin-top:14px;">🎮 Controller: Left Stick / D-Pad to pick · Press [A] to confirm &nbsp;|&nbsp; ⌨ Keyboard: ← / → + Enter (or 1 / 2)</div>
       </div>
 
@@ -1230,6 +1572,7 @@
             <button class="pause-btn" data-pause-act="restart_game"><span class="lbl">Restart game from level 1</span><span class="ask">Lose this run? Press again</span></button>
             <div class="pause-gap"></div>
             <button class="pause-btn" data-pause-act="song"><span>Next song</span><span class="pause-side">♪ <span id="pause-song"></span></span></button>
+            <button class="pause-btn" data-pause-act="songs"><span>Choose songs</span><span id="pause-songs-state" class="pause-side"></span></button>
             <button class="pause-btn" data-pause-act="vol_music" data-vol="music"><span>Music</span><span class="pause-vol">◀<span class="pause-bar"></span>▶<span class="pause-val">7</span></span></button>
             <button class="pause-btn" data-pause-act="vol_voice" data-vol="voice"><span>Voices</span><span class="pause-vol">◀<span class="pause-bar"></span>▶<span class="pause-val">7</span></span></button>
             <button class="pause-btn" data-pause-act="vol_sfx" data-vol="sfx"><span>Effects</span><span class="pause-vol">◀<span class="pause-bar"></span>▶<span class="pause-val">7</span></span></button>
@@ -1238,6 +1581,15 @@
             <button class="pause-btn" data-pause-act="title"><span class="lbl">Quit to main menu</span><span class="ask">Lose this run? Press again</span></button>
             <div class="pause-keys">▲▼ choose · ◀▶ change · A / Enter select</div>
           </div>
+        </div>
+      </div>
+
+      <!-- SONG CHOOSER -->
+      <div id="songs-overlay" class="overlay hidden">
+        <div class="songs-card">
+          <div class="songs-head"><h3>CHOOSE SONGS</h3><span id="songs-note" role="status"></span></div>
+          <div id="songs-list"></div>
+          <div id="songs-foot"></div>
         </div>
       </div>
 
@@ -1324,6 +1676,7 @@
               <button class="ctrl" data-kb-layout="boomer">⌨ Boomer (Arrows+AQWSDE)</button>
               <button class="ctrl on" id="btn-rumble">Rumble: ON</button>
               <button class="ctrl act" id="btn-test-rumble">Test Rumble</button>
+              <button class="ctrl" id="btn-look">🎨 Look</button>
               <button class="ctrl" id="btn-modal-autofire">Auto-Fire: OFF</button>
             </div>
             <button class="launch-btn" style="padding:9px 26px; font-size:14px;" id="btn-close-controls">CLOSE [B / ESC]</button>
@@ -1403,6 +1756,7 @@
       <button class="ctrl" data-swap-leader="mao">Mao</button>
       <button class="ctrl" data-swap-leader="rosa">Rosa</button>
       <button class="ctrl" data-swap-leader="camus">Camus</button>
+      <button class="ctrl" data-swap-leader="trotsky">Trotsky</button>
       <button class="ctrl act" id="btn-unlock-ngplus">Unlock NG+</button>
       <button class="ctrl act" id="btn-test-branch">Ch.4 Choice</button>
       <button class="ctrl act" id="btn-propaganda">📻 Propaganda</button>

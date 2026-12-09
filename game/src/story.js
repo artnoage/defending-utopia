@@ -60,6 +60,13 @@ export const SPEAKERS = {
     color: "#60a5fa",
     portrait: "portrait_camus",
   },
+  trotsky: {
+    id: "trotsky",
+    name: "LEON TROTSKY",
+    callsign: "RED ARROW MK-II • ARMOURED-TRAIN FRAME",
+    color: "#dc2626",
+    portrait: "portrait_trotsky",
+  },
   baron: {
     id: "baron",
     name: "MONOPOLY BARON",
@@ -128,6 +135,13 @@ export const BATTLE_CRIES = {
   cry_transform_camus_5: { speakerId: "camus", text: "Un peu de gravité! Hammer Mode — ready to strike!" },
   cry_transform_camus_6: { speakerId: "camus", text: "Debout! Armor locked — let the boulder fall on them!" },
 
+  cry_transform_trotsky: { speakerId: "trotsky", text: "Krasnaya Strela! Red Arrow — Hammer Form!" },
+  cry_transform_trotsky_2: { speakerId: "trotsky", text: "Bronepoyezd, vstat! Armoured train — on your feet!" },
+  cry_transform_trotsky_3: { speakerId: "trotsky", text: "Polnyy par! Hammer Mode — full steam!" },
+  cry_transform_trotsky_4: { speakerId: "trotsky", text: "K boyu! Heavy frame engaged — open every gun port!" },
+  cry_transform_trotsky_5: { speakerId: "trotsky", text: "Permanentnaya revolyutsiya! Mecha frame locked — no stopping now!" },
+  cry_transform_trotsky_6: { speakerId: "trotsky", text: "Ogon! Armour locked — fire from every wagon!" },
+
   // Transform back to Sickle Spaceplane (6 variations per playable leader)
   cry_plane_marx_1: { speakerId: "marx", text: "Sichel-Modus! Wings deployed — full speed!" },
   cry_plane_marx_2: { speakerId: "marx", text: "Zurück zum Raumgleiter! Sweeping the sky wide!" },
@@ -163,6 +177,13 @@ export const BATTLE_CRIES = {
   cry_plane_camus_4: { speakerId: "camus", text: "Vers le soleil! Afterburners on — wide arc!" },
   cry_plane_camus_5: { speakerId: "camus", text: "Légèreté! Back to agile flight — let us glide!" },
   cry_plane_camus_6: { speakerId: "camus", text: "Plein gaz! Sisyphus takes wing again!" },
+
+  cry_plane_trotsky_1: { speakerId: "trotsky", text: "Strela, v nebo! Sickle wings out — full speed!" },
+  cry_plane_trotsky_2: { speakerId: "trotsky", text: "Vzlyot! Back to spaceplane — leave the rails behind!" },
+  cry_plane_trotsky_3: { speakerId: "trotsky", text: "Polnyy khod! Wings deployed — sweep the lane!" },
+  cry_plane_trotsky_4: { speakerId: "trotsky", text: "Bez ostanovok! Non-stop express — afterburners on!" },
+  cry_plane_trotsky_5: { speakerId: "trotsky", text: "Na krylo! Back to agile flight — stay light!" },
+  cry_plane_trotsky_6: { speakerId: "trotsky", text: "Vperyod, Strela! The Red Arrow takes wing!" },
 
   // Call for Help / Comrade Wingmen / Revolution Robot (6 variations per playable leader)
   cry_bomb_marx: { speakerId: "marx", text: "Proletarier aller Länder, vereinigt euch! Surplus Value Overdrive!" },
@@ -200,21 +221,31 @@ export const BATTLE_CRIES = {
   cry_bomb_camus_5: { speakerId: "camus", text: "Tous ensemble! Come, comrades — light up the sky!" },
   cry_bomb_camus_6: { speakerId: "camus", text: "Courage, mes amis! Reinforce my wing — strike as one!" },
 
+  cry_bomb_trotsky: { speakerId: "trotsky", text: "Krasnaya Armiya, za mnoy! Armoured Train Barrage — every wagon, fire!" },
+  cry_bomb_trotsky_2: { speakerId: "trotsky", text: "Po vagonam! Comrades — board the counter-attack!" },
+  cry_bomb_trotsky_3: { speakerId: "trotsky", text: "Tovarishchi, k oruzhiyu! Wingmen, hit their flanks!" },
+  cry_bomb_trotsky_4: { speakerId: "trotsky", text: "Podkrepleniye! Red squadron — on my signal!" },
+  cry_bomb_trotsky_5: { speakerId: "trotsky", text: "Vse na front! Comrades, strike as one!" },
+  cry_bomb_trotsky_6: { speakerId: "trotsky", text: "Za mnoy! Fourth International — form up on my wing!" },
+
   cry_propaganda_marx: { speakerId: "marx", text: "Hört zu! Hear the truth — Propaganda broadcast across all channels!" },
   cry_propaganda_lenin: { speakerId: "lenin", text: "Pravda pobedit! Broadcasting revolutionary Propaganda!" },
   cry_propaganda_mao: { speakerId: "mao", text: "Wei renmin fuwu! Spreading Propaganda to shake their ranks!" },
   cry_propaganda_rosa: { speakerId: "rosa", text: "Die Freiheit der Andersdenkenden! Propaganda wave — awake their doubts!" },
   cry_propaganda_camus: { speakerId: "camus", text: "Ouvrez les yeux! Let absurd doubt slow their gears!" },
+  cry_propaganda_trotsky: { speakerId: "trotsky", text: "Slushayte! The Revolution Betrayed, on every channel — expose their bureaucrats!" },
   cry_intervene_marx: { speakerId: "marx", text: "Genosse! Join the collective — abandon the Baron!" },
   cry_intervene_lenin: { speakerId: "lenin", text: "Tovarishch! Turn your cannons against capital!" },
   cry_intervene_mao: { speakerId: "mao", text: "Tongzhi! Cross over to the people's side!" },
   cry_intervene_rosa: { speakerId: "rosa", text: "Naprzód, towarzyszu! Fight beside Utopia!" },
   cry_intervene_camus: { speakerId: "camus", text: "Mon ami — choose revolt over servitude!" },
+  cry_intervene_trotsky: { speakerId: "trotsky", text: "Tovarishch! Join the Red Army — turn your guns around!" },
   cry_hit_marx: { speakerId: "marx", text: "Verdammt! Hull breached — systems reset, aber wir geben nicht auf!" },
   cry_hit_lenin: { speakerId: "lenin", text: "Chyort vozmi! Hull breached — systems reset, back into the fight, tovarishchi!" },
   cry_hit_mao: { speakerId: "mao", text: "Bu yaojin! Hull breached — systems reset, the Long March continues!" },
   cry_hit_rosa: { speakerId: "rosa", text: "Verflucht! Hull breached — systems reset, nie poddamy się!" },
   cry_hit_camus: { speakerId: "camus", text: "Sacrebleu! Hull breached — systems reset, we push the boulder again!" },
+  cry_hit_trotsky: { speakerId: "trotsky", text: "Chyort poberi! Hull breached — systems reset, the train rolls on!" },
 };
 
 function line(voiceId, speakerId, side, text, extra = {}) {
@@ -333,6 +364,11 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
         line("u_s1_launch_baron_1", "baron", "right", "Hmph! Earthlings resisting our galactic buyout? Our alien-robot Orbital Exchange already owns every sunbeam over your little utopia!"),
         line("u_s1_launch_camus_2", "camus", "left", "Je me révolte, donc nous sommes. All thrusters ignited — let us defend Utopia."),
       ],
+      trotsky: [
+        line("u_s1_launch_trotsky_0", "trotsky", "left", "Armoured-train plating, a Japanese catapult rail, and one very sharp pair of pince-nez. Red Arrow is ready to show these alien-robots what a civil war front looks like."),
+        line("u_s1_launch_baron_1", "baron", "right", "Hmph! Earthlings resisting our galactic buyout? Our alien-robot Orbital Exchange already owns every sunbeam over your little utopia!"),
+        line("u_s1_launch_trotsky_2", "trotsky", "left", "Polnyy vperyod! You own the sunbeams? We own the rails, the sky, and the future. Catapult — launch! Defend Utopia!"),
+      ],
     };
     return {
       id: "s1_launch",
@@ -354,6 +390,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("s1_mid_mao", "mao", "left", "Watch closely — even a golden giant cannot grasp what moves like wind and fire!")
           : lid === "rosa"
             ? line("s1_mid_rosa", "rosa", "left", "Die unsichtbare Hand? Nothing invisible hides from Spartakus — Hammer Mode!")
+            : lid === "trotsky"
+              ? line("s1_mid_trotsky", "trotsky", "left", "An invisible hand? I have met invisible men before — Stalin painted me out of every photograph. Red Arrow, Hammer Mode!")
             : lid === "camus"
               ? line("s1_mid_camus", "camus", "left", "La main invisible... how wonderfully absurd. Let us dismantle it piece by piece.")
               : line("s1_mid_marx", "marx", "left", "So the myth of the Invisible Hand shows its iron gauntlet at last. Let us shatter its grip!");
@@ -380,6 +418,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("s1_boss_mao", "mao", "left", "Renmin wansui! Your gilded clockwork cannot turn back history. Sunburst funnels — surround the dreadnought!")
           : lid === "rosa"
             ? line("s1_boss_rosa", "rosa", "left", "Nieder mit dem Monopol! Your gilded tyranny collapses tonight, Baron!")
+            : lid === "trotsky"
+              ? line("s1_boss_trotsky", "trotsky", "left", "A monocle, a top hat, and a vault full of stolen labour. Your class has reached its last station, Baron. Armoured guns — fire!")
             : lid === "camus"
               ? line("s1_boss_camus", "camus", "left", "A monocled dreadnought lecturing me on credit scores. C'est magnifique — en garde, Baron!")
               : line("s1_boss_marx", "marx", "left", "Genug geredet! Every coin in this vault was forged from stolen labor. Hammer Mode — break the Baron's dreadnought!");
@@ -407,6 +447,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("u_s1_vic_mao", "mao", "left", "Earth's sky is clearer already — yet the alien-robots built a hidden Offshore Tax Fortress across the midnight sea. Onward to Stage Two!")
           : lid === "rosa"
             ? line("u_s1_vic_rosa", "rosa", "left", "Der Sieg beginnt! The Baron's vault is dust, yet an Offshore Tax Fortress lurks across the dark ocean. Onward to Stage Two!")
+            : lid === "trotsky"
+              ? line("u_s1_vic_trotsky", "trotsky", "left", "The Baron's vault is scrap! But scouts report an Offshore Tax Fortress across the ocean. The train rolls on — to Stage Two!")
             : lid === "camus"
               ? line("u_s1_vic_camus", "camus", "left", "One boulder rolled to the summit, and another rises from the sea — an Offshore Tax Fortress. Très bien, Stage Two awaits.")
               : line("u_s1_vic_marx", "marx", "left", "The Baron's tollgate is scrap metal, but the invaders just deployed an automated Offshore Tax Citadel into our ocean! Setting course for Stage Two!");
@@ -434,6 +476,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("u_s2_intro_mao", "mao", "left", "Storm waves below, alien glass towers ahead. No offshore island can shelter cosmic greed from ten million microdrones.")
           : lid === "rosa"
             ? line("u_s2_intro_rosa", "rosa", "left", "Über den Ozean! Even hidden behind midnight waves, offshore capital cannot escape accountability!")
+            : lid === "trotsky"
+              ? line("u_s2_intro_trotsky", "trotsky", "left", "Across the midnight ocean at full speed! An Offshore Tax Fortress hiding Utopia's wealth — no border stops a permanent revolution.")
             : lid === "camus"
               ? line("u_s2_intro_camus", "camus", "left", "La mer est sombre ce soir. An offshore island of cold machines trading souls by the millisecond — let us interrupt them.")
               : line("u_s2_intro_marx", "marx", "left", "Look at that — the alien-robot invaders built a neon Offshore Tax Fortress right in our ocean! Time to audit them with plasma cannons.");
@@ -444,6 +488,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("s2_intro_mao_2", "mao", "left", "Your cold equations ignore the human spirit. Sunburst thrusters — full ahead!")
           : lid === "rosa"
             ? line("s2_intro_rosa_2", "rosa", "left", "Spontaneität der Massen! No algorithm can compute human solidarity!")
+            : lid === "trotsky"
+              ? line("s2_intro_trotsky_2", "trotsky", "left", "Zero point zero two percent? I built an army of five million out of less. Full speed!")
             : lid === "camus"
               ? line("s2_intro_camus_2", "camus", "left", "Zero point zero two percent? Alors, those are my favorite odds. Full thrust!")
               : line("s2_intro_marx_2", "marx", "left", "Let your silicon prophets run their numbers. We are pulling the plug on the entire casino!");
@@ -471,6 +517,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("s2_boss_mao", "mao", "left", "Po chu mixin! A dragon of glass and emerald wires! Surround its core and shatter the illusion!")
           : lid === "rosa"
             ? line("s2_boss_rosa", "rosa", "left", "Drei Köpfe, ein System! Watch Spartakus sever every glowing cable!")
+            : lid === "trotsky"
+              ? line("s2_boss_trotsky", "trotsky", "left", "Three heads, one bureaucracy! Ten million trades a second, and not one honest worker. Red Arrow — derail the Hydra!")
             : lid === "camus"
               ? line("s2_boss_camus", "camus", "left", "Ten million trades a second, and not a single meaningful thought. Au revoir, Hydra.")
               : line("s2_boss_marx", "marx", "left", "Fiktives Kapital given steel fangs! Let us force a permanent market crash right now!");
@@ -499,6 +547,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("u_s3_intro_mao", "mao", "left", "Ascending into the crimson clouds! Above us hovers the gilded alien flagship — the Central Reserve Leviathan.")
           : lid === "rosa"
             ? line("u_s3_intro_rosa", "rosa", "left", "Hoch in den Himmel! Beyond the clouds floats their golden flagship — the Central Reserve Leviathan!")
+            : lid === "trotsky"
+              ? line("u_s3_intro_trotsky", "trotsky", "left", "Above the clouds hangs their golden flagship, admiring itself like a ruling caste. Red Arrow climbing — to the final front!")
             : lid === "camus"
               ? line("u_s3_intro_camus", "camus", "left", "Sous le soleil absolu. Above the stratosphere hovers a golden pyramid pretending to be destiny itself.")
               : line("u_s3_intro_marx", "marx", "left", "Final ascent! Above the storm clouds floats the crown flagship of the alien-robot armada — the Sovereign Golden Reserve.");
@@ -509,6 +559,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("s3_intro_mao_2", "mao", "left", "The higher the golden throne climbs, the brighter the sky when it falls. Charge!")
           : lid === "rosa"
             ? line("s3_intro_rosa_2", "rosa", "left", "Kein Thron hält ewig! All weapons ready — break their golden reserve!")
+            : lid === "trotsky"
+              ? line("s3_intro_trotsky_2", "trotsky", "left", "Franchise Utopia? Never! The revolution is not a branch office. All guns forward!")
             : lid === "camus"
               ? line("s3_intro_camus_2", "camus", "left", "Franchise our utopia? Jamais! Let us teach this Leviathan the meaning of revolt.")
               : line("s3_intro_marx_2", "marx", "left", "No golden idol lasts forever. All weapons hot — let us end the reign of the Reserve!");
@@ -536,6 +588,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("s3_boss_mao", "mao", "left", "Dongfang hong! Even six wings of gold cannot outshine the rising sun. All funnels — final strike!")
           : lid === "rosa"
             ? line("s3_boss_rosa", "rosa", "left", "Ich war, ich bin, ich werde sein! Spartakus at maximum output — smash the throne!")
+            : lid === "trotsky"
+              ? line("s3_boss_trotsky", "trotsky", "left", "Proletarii vsekh stran, soyedinyaytes! Six golden wings cannot stop a train that never stops. Final front — fire!")
             : lid === "camus"
               ? line("s3_boss_camus", "camus", "left", "Even facing an infinite golden god, man says no. Il faut imaginer Sisyphe heureux — fire!")
               : line("s3_boss_marx", "marx", "left", "Proletarier aller Länder, vereinigt euch! We have nothing to lose but our chains — and a whole galaxy to win! Final battle — ENGAGE!");
@@ -564,6 +618,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("s4_intro_mao", "mao", "left", "A smiling sugar-coated bullet! Behind those warm neon billboards hides the same empire of greed. Scramble mechas — stop the Counter-Revolution!")
           : lid === "rosa"
             ? line("s4_intro_rosa", "rosa", "left", "Sozialreform oder Revolution! I wrote an entire book warning about this exact smiling trap — Spartakus, launch!")
+            : lid === "trotsky"
+              ? line("s4_intro_trotsky", "trotsky", "left", "Bureaucrats selling the revolution by the slice! I warned about this in nineteen thirty-six. The Revolution Betrayed — now with home delivery!")
             : lid === "camus"
               ? line("s4_intro_camus", "camus", "left", "Un sourire aimable et une boîte de pizza... the softest tyranny is the one that offers thirty-minute delivery.")
               : line("s4_intro_marx", "marx", "left", "Wait a minute! Privatizing our public plaza for a red-roofed pizza franchise?! That is not reform — that is counter-revolution in a friendly smile!");
@@ -592,6 +648,8 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
           ? line("s4_boss_mao", "mao", "left", "Qianwan buyao wangji jieji douzheng! Never forget class struggle! Ten million microdrones — dismantle the Franchise Mirage!")
           : lid === "rosa"
             ? line("s4_boss_rosa", "rosa", "left", "Reform oder Revolution — I already answered that a century ago! Shatter the Franchise Dome!")
+            : lid === "trotsky"
+              ? line("s4_boss_trotsky", "trotsky", "left", "Revolyutsiya predana! Restoration with free garlic bread is still restoration! Red Arrow, full steam — defend Utopia!")
             : lid === "camus"
               ? line("s4_boss_camus", "camus", "left", "Economic freedom in a cardboard box... c'est le comble de l'absurde! Defend Utopia!")
               : line("s4_boss_marx", "marx", "left", "Erst als Tragödie, dann als Farce — first as tragedy, then as a pizza commercial! All cannons — shatter the Counter-Revolution!");
@@ -685,17 +743,17 @@ export function getStoryCutscene(sceneId, leaderId = "marx") {
       lines: [
         line("s4_cnt_ref_0", "reformist", "right", "Marvelous choice, my dear pragmatic comrades! Look how peaceful, gleaming, and deliciously privatized Utopia Shopping Plaza looks now!", {
           bgKey: "scene_s4_counter_ending",
-          episode: "NG+ COUNTER-REVOLUTION ENDING (1/2)",
+          episode: "NG+ COUNTER-REVOLUTION ENDING (1/3)",
           title: "WELCOME TO UTOPIA SHOPPING PLAZA",
         }),
         line("s4_cnt_narr", "narrator", "left", "Red Square became a pastel neon franchise mall overnight. Karl Marx sighed and opened a cozy Marxist Espresso Cafe. Lenin's marble statue was quietly handed a warm pepperoni box. And from the Pizza Gundam balcony, the Grand Reformist smiled!", {
           bgKey: "scene_s4_counter_ending",
-          episode: "NG+ COUNTER-REVOLUTION ENDING (2/2)",
+          episode: "NG+ COUNTER-REVOLUTION ENDING (2/3)",
           title: "THIRTY MINUTES OR YOUR UTOPIA IS FREE",
         }),
-        line("s4_cnt_ref_1", "reformist", "right", "You see? Because of us, everyone has economic freedom, artisanal lattes, and hot delivery! Thank you for playing DEFENDING UTOPIA — replay Chapter Four to defend the Revolution!", {
+        line("s4_cnt_ref_1", "reformist", "right", "You see? Because of us, everyone has economic freedom, artisanal lattes, and hot delivery! Thank you for choosing the Counter-Revolution — and please, do not forget to tip your driver!", {
           bgKey: "scene_s4_counter_ending",
-          episode: "END B — COUNTER-REVOLUTION",
+          episode: "END B — COUNTER-REVOLUTION (3/3)",
           title: "TRY THE REVOLUTION PATH NEXT!",
         }),
       ],
@@ -930,6 +988,7 @@ export function getRadioComm(eventKey, leaderId = "marx") {
         mao: "Hao jile! Wave after wave crumbles — the people's swarm is unstoppable!",
         rosa: "Großartig! Every fallen drone brings Earth closer to true freedom!",
         camus: "Magnifique! Even amid a storm of bullets, clarity prevails!",
+        trotsky: "Velikolepno! Their fleet retreats faster than the White Army!",
       }[lid],
       duration: 3.6,
     },
@@ -942,6 +1001,7 @@ export function getRadioComm(eventKey, leaderId = "marx") {
         mao: "Tai hao le! Fresh weaponry integrated — sharpen the blade of the revolution!",
         rosa: "Znakomicie! New Spartakus armament ready — forward into the breach!",
         camus: "Parfait! A sharper instrument to answer an absurd armada!",
+        trotsky: "Blestyashche! New artillery coupled to the train — fire at will!",
       }[lid],
       duration: 3.4,
     },
@@ -954,6 +1014,7 @@ export function getRadioComm(eventKey, leaderId = "marx") {
         mao: "Maodun tongyi! Every contradiction carries strength and cost — master both!",
         rosa: "Mit Kalkül! Tactical surge engaged — mind the clock, Genossen!",
         camus: "Équilibre lucide! Gain and sacrifice in equal measure — that is life.",
+        trotsky: "Dialektika! Every advantage has its price — pay it in full!",
       }[lid],
       duration: 3.5,
     },
@@ -966,6 +1027,7 @@ export function getRadioComm(eventKey, leaderId = "marx") {
         mao: "Shengli zaiwang! Another paper tiger shattered — keep marching!",
         rosa: "Wunderbar! No gilded warden can block the road to Utopia!",
         camus: "Un de moins! Their guardian falls — onward into the sun!",
+        trotsky: "Na svalku istorii! Their guardian joins the dustbin — onward!",
       }[lid],
       duration: 3.6,
     },
@@ -978,6 +1040,7 @@ export function getRadioComm(eventKey, leaderId = "marx") {
         mao: "Tongqiang tiebi! An iron bastion — turning their bullets into golden stars!",
         rosa: "Unerschütterlich! Our Iron Curtain turns their greed back into starlight!",
         camus: "Pas si vite! The Iron Curtain holds firm against the storm!",
+        trotsky: "Bronya krepka! The armour holds — not one shell gets through!",
       }[lid],
       duration: 3.4,
     },
@@ -990,6 +1053,7 @@ export function getRadioComm(eventKey, leaderId = "marx") {
         mao: "Chongfeng! The giant wavers — deliver the decisive strike!",
         rosa: "Do końca! Their tyranny is crumbling — finish it now!",
         camus: "C'est la fin! Even golden idols shatter — finish the revolt!",
+        trotsky: "Do kontsa! Their regime is cracking — final offensive!",
       }[lid],
       duration: 3.8,
     },
@@ -1021,7 +1085,7 @@ export function collectAllVoiceLines() {
     "power_max",
     "bark_killstreak", "bark_weapon", "bark_perk", "bark_midboss", "bark_shield", "bark_boss_low",
   ];
-  for (const lid of ["marx", "lenin", "mao", "rosa", "camus"]) {
+  for (const lid of ["marx", "lenin", "mao", "rosa", "camus", "trotsky"]) {
     for (const sid of sceneIds) {
       const sc = getStoryCutscene(sid, lid);
       if (sc) for (const ln of sc.lines) add(ln.voiceId, ln.speaker.id, ln.text);

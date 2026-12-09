@@ -102,12 +102,12 @@ export function drawStageBackdrop(ctx, A, state) {
   const k = Math.max(0, zb - lo);
   drawPano(ctx, A, `${set}z${lo + 1}`, state.scrollX * 0.42, 1);
   if (lo < 2 && k > 0.004) drawPano(ctx, A, `${set}z${lo + 2}`, state.scrollX * 0.42, k);
-  drawProps(ctx, A, set, state.scrollX);
-  // Darker edges and a calm centre keep bullets easy to read
+  // Orbitals edition keeps the hand-painted Nicker gouache panoramas clean & unobstructed!
+  // Warm plum 1980s OVA lens vignette keeps bullets razor-legible over sunlit poster-color skies
   if (!drawStageBackdrop.vig) {
-    const v = ctx.createRadialGradient(ARENA_W * 0.5, ARENA_H * 0.5, 260, ARENA_W * 0.5, ARENA_H * 0.5, 800);
-    v.addColorStop(0, "rgba(6, 8, 20, 0.04)");
-    v.addColorStop(1, "rgba(4, 5, 14, 0.46)");
+    const v = ctx.createRadialGradient(ARENA_W * 0.5, ARENA_H * 0.5, 290, ARENA_W * 0.5, ARENA_H * 0.5, 820);
+    v.addColorStop(0, "rgba(28, 20, 48, 0.02)");
+    v.addColorStop(1, "rgba(28, 20, 48, 0.34)");
     drawStageBackdrop.vig = v;
   }
   ctx.fillStyle = drawStageBackdrop.vig;
@@ -302,30 +302,37 @@ export function drawParryShotArt(ctx, A, b, state) {
 
 export function drawBlasts(ctx, state) {
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
   for (const b of state.blasts) {
     const k = Math.min(1, b.age / b.dur);
     const r = b.r * (1 - Math.pow(1 - k, 3));
+    ctx.globalAlpha = Math.max(0, 1 - k);
     if (b.kind === "fire") {
-      const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, Math.max(1, r * 0.72));
-      g.addColorStop(0, `rgba(255, 250, 220, ${0.9 * (1 - k)})`);
-      g.addColorStop(0.35, `rgba(255, 170, 60, ${0.65 * (1 - k)})`);
-      g.addColorStop(1, "rgba(190, 30, 20, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(b.x, b.y, r * 0.72, 0, Math.PI * 2); ctx.fill();
+      // 1980s Kanada/Toriyama flat-cel layered fireball (deep-plum ink contour + coral + butter + cream!)
+      ctx.fillStyle = "#ff5a4f";
+      ctx.strokeStyle = "#1c1430";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(2, r * 0.72), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffe066";
+      ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(1, r * 0.46), 0, Math.PI * 2); ctx.fill();
+      if (k < 0.45) {
+        ctx.fillStyle = "#fffaf0";
+        ctx.beginPath(); ctx.arc(b.x, b.y, Math.max(1, r * 0.24), 0, Math.PI * 2); ctx.fill();
+      }
     }
-    ctx.globalAlpha = 1 - k;
+    ctx.strokeStyle = "#1c1430";
+    ctx.lineWidth = (b.kind === "wave" ? 28 : b.kind === "parry" ? 12 : 7) * (1 - k) + 3;
+    ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = b.color;
-    ctx.lineWidth = (b.kind === "wave" ? 26 : b.kind === "parry" ? 9 : 5) * (1 - k) + 1;
+    ctx.lineWidth = (b.kind === "wave" ? 22 : b.kind === "parry" ? 8 : 4.5) * (1 - k) + 1;
     ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.stroke();
     if (b.kind === "parry") {
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ffe066";
+      ctx.lineWidth = 3.2;
       for (let i = 0; i < 8; i++) {
         const a = (i * Math.PI) / 4 + 0.2;
         ctx.beginPath();
         ctx.moveTo(b.x + Math.cos(a) * r * 0.55, b.y + Math.sin(a) * r * 0.55);
-        ctx.lineTo(b.x + Math.cos(a) * r * 1.15, b.y + Math.sin(a) * r * 1.15);
+        ctx.lineTo(b.x + Math.cos(a) * r * 1.18, b.y + Math.sin(a) * r * 1.18);
         ctx.stroke();
       }
     }

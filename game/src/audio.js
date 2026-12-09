@@ -123,11 +123,11 @@ const BGM_FILES = {
 };
 
 // Battle music: every song sits in a shuffle bag, so nothing repeats until the whole bag has played.
+// Only the best-rated songs stay in the battle pools; Victory stays as the only victory track.
 const STAGE_SONGS = [
-  "bgm_stage1.mp3", "bgm_stage1b.mp3", "bgm_stage2.mp3", "bgm_stage2b.mp3", "bgm_stage3.mp3", "bgm_stage3b.mp3",
-  "bgm_formular.mp3", "bgm_ochered.mp3", "bgm_hagane.mp3", "bgm_paeop.mp3", "bgm_feierabend.mp3", "bgm_molot.mp3", "bgm_zhilaohu.mp3", "bgm_sisyphe.mp3",
+  "bgm_stage1.mp3", "bgm_stage1b.mp3", "bgm_stage2.mp3", "bgm_stage2b.mp3", "bgm_stage3.mp3", "bgm_stage3b.mp3", "bgm_formular.mp3",
 ];
-const BOSS_SONGS = ["bgm_boss.mp3", "bgm_pecunia.mp3", "bgm_surplus.mp3", "bgm_formular.mp3", "bgm_hagane.mp3", "bgm_paeop.mp3", "bgm_molot.mp3", "bgm_stage3b.mp3"];
+const BOSS_SONGS = ["bgm_boss.mp3", "bgm_formular.mp3", "bgm_stage3b.mp3"];
 const BGM_PLAYLISTS = {
   title: ["bgm_title.mp3"],
   stage: STAGE_SONGS, stage1: STAGE_SONGS, stage2: STAGE_SONGS, stage3: STAGE_SONGS, stage4: STAGE_SONGS,
@@ -137,6 +137,13 @@ const BGM_PLAYLISTS = {
 };
 
 export const ALL_BATTLE_SONGS = [...new Set([...STAGE_SONGS, ...BOSS_SONGS])];
+export const isBossOnlySong = (file) => !STAGE_SONGS.includes(file);
+
+const SHOT_VARIANTS = [
+  { pitch: 1.0, len: 1.0, tsh: 1700 },
+  { pitch: 0.93, len: 1.1, tsh: 1400 },
+  { pitch: 1.06, len: 0.92, tsh: 2000 },
+];
 
 export const SONG_TITLES = {
   "bgm_title.mp3": "Defending Utopia (Japan)",
@@ -150,15 +157,6 @@ export const SONG_TITLES = {
   "bgm_victory.mp3": "Victory (Japan)",
   "bgm_finale.mp3": "The Last Stop",
   "bgm_formular.mp3": "Stempel Drauf! (Germany)",
-  "bgm_ochered.mp3": "Get in the Queue! (Russia)",
-  "bgm_hagane.mp3": "Fist of Steel (Japan)",
-  "bgm_paeop.mp3": "Paeop! Strike! (Korea)",
-  "bgm_feierabend.mp3": "Feierabend (Germany)",
-  "bgm_molot.mp3": "Molot! (Russia)",
-  "bgm_zhilaohu.mp3": "Paper Tiger Dumplings (China)",
-  "bgm_sisyphe.mp3": "Allez Sisyphe! (France)",
-  "bgm_surplus.mp3": "Surplus Value (Nine Chairs)",
-  "bgm_pecunia.mp3": "Pecunia Non Olet (Rome)",
 };
 
 // Volume steps 0-10 (7 = the original mix)
@@ -203,6 +201,9 @@ export class ArcadeAudio {
     this._duckVol = 0.14;
     this._songBags = new Map();
     this._lastSong = null;
+    this.songsOff = new Set(); // battle songs the player switched off (new songs start switched on)
+    try { this.songsOff = new Set(JSON.parse(localStorage.getItem("du_songs_off") || "[]").filter((f) => ALL_BATTLE_SONGS.includes(f))); } catch {}
+    if (this.songsOff.size >= ALL_BATTLE_SONGS.length) this.songsOff.clear();
     this.onSongChange = null;
     this.vol = { music: VOL_DEFAULT, voice: VOL_DEFAULT, sfx: VOL_DEFAULT };
     try { Object.assign(this.vol, JSON.parse(localStorage.getItem("du_volume") || "{}")); } catch {}
@@ -299,11 +300,49 @@ export class ArcadeAudio {
     return v;
   }
 
+  /** The songs of a list the player kept on. If none is left there, any other song that is on. */
+  _playable(list) {
+    if (list.length < 2) return list;
+    const on = (f) => !this.songsOff.has(f);
+    const pool = list.filter(on);
+    return pool.length ? pool : ALL_BATTLE_SONGS.filter(on);
+  }
+
+  _saveSongs() {
+    this._songBags.clear();
+    try { localStorage.setItem("du_songs_off", JSON.stringify([...this.songsOff])); } catch {}
+  }
+
+  /** Switch a battle song on (and play it, so you hear which one it is) or off. The last one stays on: returns false. */
+  toggleSong(file) {
+    const turnOn = this.songsOff.has(file);
+    if (!turnOn && this.songsOff.size >= ALL_BATTLE_SONGS.length - 1) return false;
+    if (turnOn) this.songsOff.delete(file);
+    else this.songsOff.add(file);
+    this._saveSongs();
+    if (turnOn) this._playBgmFile(file, false);
+    else if (this._bgmTrackKey === file) this.settleSong();
+    return true;
+  }
+
+  allSongsOn() {
+    this.songsOff.clear();
+    this._saveSongs();
+  }
+
+  /** After choosing songs: go back to music that belongs here, unless it is already playing. */
+  settleSong() {
+    const list = this._bgmPlaylist;
+    if (!list.length || this._playable(list).includes(this._bgmTrackKey)) return;
+    this._playBgmFile(list.length > 1 ? this._drawSong(list) : list[0], list.length === 1);
+  }
+
   /** Next song of a list from its shuffle bag; never the song that just played. */
   _drawSong(list) {
+    const pool = this._playable(list);
     let bag = this._songBags.get(list);
     if (!bag?.length) {
-      bag = [...list];
+      bag = [...pool];
       for (let i = bag.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [bag[i], bag[j]] = [bag[j], bag[i]];
@@ -313,7 +352,7 @@ export class ArcadeAudio {
     let i = bag.length - 1;
     while (i > 0 && bag[i] === this._lastSong) i--;
     let song = bag.splice(i, 1)[0];
-    if (song === this._lastSong && list.length > 1) song = this._drawSong(list);
+    if (song === this._lastSong && pool.length > 1) song = this._drawSong(list);
     this._lastSong = song;
     return song;
   }
@@ -653,6 +692,9 @@ export class ArcadeAudio {
     if (this.ctx) this._nextNoteTime = this.ctx.currentTime + 0.04;
 
     this._bgmPlaylist = playlist;
+    // Only one song switched on: don't restart it when a boss arrives
+    const pool = this._playable(playlist);
+    if (playlist.length > 1 && pool.length === 1 && pool[0] === this._bgmTrackKey && this._bgmAudio && !this._bgmAudio.paused) return;
     this._playBgmFile(playlist.length > 1 ? this._drawSong(playlist) : playlist[0], playlist.length === 1);
   }
 
@@ -746,6 +788,36 @@ export class ArcadeAudio {
     this._noiseAt(t, 0.032, 0.09, 6800, this.musicGain);
   }
 
+  /** Player shot: arcade-style "pew" in the low mids (a high chirp grates in rapid fire):
+   *  a warm triangle sweep downward plus a tiny band-passed noise "tsh" for the attack, all under a 2.4 kHz lowpass
+   *  (harsh highs are what tire the ear in rapid fire). Three variants rotate, with a little random detune,
+   *  so a long burst never sounds like one sample on repeat. Quiet on purpose: it plays several times a second. */
+  _shot(isRobot) {
+    if (this.muted || !this.ctx || !this.sfxGain) return;
+    const t = this.ctx.currentTime;
+    const v = SHOT_VARIANTS[(this.shotVariant = ((this.shotVariant || 0) + 1) % SHOT_VARIANTS.length)];
+    const k = v.pitch * (0.97 + Math.random() * 0.06);
+    const [f0, f1, dur, gain] = isRobot ? [430, 120, 0.085, 0.05] : [660, 210, 0.065, 0.038];
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = "lowpass";
+    filt.frequency.setValueAtTime(2400, t);
+    filt.Q.value = 0.7;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + dur * v.len);
+    filt.connect(g);
+    g.connect(this.sfxGain);
+    const osc = this.ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(f0 * k, t);
+    osc.frequency.exponentialRampToValueAtTime(f1 * k, t + dur * v.len);
+    osc.connect(filt);
+    osc.start(t);
+    osc.stop(t + dur * v.len + 0.02);
+    this._noiseAt(t, 0.018, gain * (isRobot ? 0.9 : 0.6), v.tsh * (isRobot ? 0.7 : 1), this.sfxGain);
+  }
+
   _tone(freq0, freq1, dur, type = "square", gain = 0.08, delay = 0) {
     if (this.muted || !this.ctx || !this.sfxGain) return;
     const now = this.ctx.currentTime + delay;
@@ -822,11 +894,7 @@ export class ArcadeAudio {
       if (ev.type === "shoot") {
         if (nowMs - this.lastShotAt < 72) continue;
         this.lastShotAt = nowMs;
-        if (ev.isRobot) {
-          this._tone(440, 175, 0.075, "sawtooth", 0.055);
-        } else {
-          this._tone(760, 310, 0.052, "square", 0.04);
-        }
+        this._shot(Boolean(ev.isRobot));
       } else if (ev.type === "transform") {
         // Iconic mechanical transforming-mecha servo + chime!
         const notes = ev.toRobot ? [330, 440, 587, 880] : [784, 587, 440, 330];

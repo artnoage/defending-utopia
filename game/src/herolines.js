@@ -1,5 +1,5 @@
 /**
- * Funny political one-liners for the five heroes, on top of the battle cries and barks in story.js.
+ * Funny political one-liners for the heroes, on top of the battle cries and barks in story.js.
  * Voice file of line i (from 1): hx_<kind>_<hero>_<i>.mp3. Perk lines are keyed by perk id: hx_perk_<perk>_<hero>_1.mp3.
  * A changed text needs its mp3 generated again.
  */
@@ -426,6 +426,92 @@ export const HERO_LINES = {
       "Should I continue, or have a coffee? Coffee.",
       "The boulder waits. It is very good at waiting.",
       "Silence. Finally, the universe and I agree.",
+    ],
+  },
+
+  // Sixth hero, voiced but not selectable yet: he joins ALL_LEADERS in main.js together with his art.
+  trotsky: {
+    perk_heavy_anvil: ["More armour plating! Every good argument needs a heavier train."],
+    perk_overclock_sickle: ["Faster! History has a timetable, and we are ahead of it!"],
+    perk_magnet_collective: ["Supplies, fall in! I built the Red Army out of less than this!"],
+    perk_autotarget_optics: ["New pince-nez! I can spot a bureaucrat from orbit!"],
+    perk_vanguard_armor: ["An extra life! Stalin will be furious."],
+    perk_aegis_surge: ["Six seconds untouchable! Longer than my last residence permit!"],
+    transform: [
+      "The armoured train has learned to stand up!",
+      "Permanent revolution! Now with permanent legs!",
+      "I commanded an army from a train. Now the train is the army!",
+      "All aboard the fist!",
+    ],
+    plane: [
+      "No visa required up here!",
+      "Full steam ahead! Well, full jet. Same idea!",
+      "Exiled again? Fine. I will take the sky!",
+      "Next stop, the sky! No changes, no bureaucrats!",
+    ],
+    bomb: [
+      "Red Army! I built you for exactly this moment!",
+      "All aboard! Tickets are free. Courage is mandatory!",
+      "Comrades! The Fourth International is meeting. Right here, right now!",
+    ],
+    propaganda: [
+      "Dear robots! Your management is a parasitic caste. I have the footnotes!",
+      "This broadcast lasts three volumes. Volume one, chapter one!",
+    ],
+    intervene: [
+      "Welcome to the Red Army, recruit! The train leaves now!",
+      "Join us, comrade! I have been expelled from bigger parties than this!",
+    ],
+    hit: [
+      "They airbrushed my wing out of the photo!",
+      "Mind the head! It is full of history!",
+      "Ow! That bullet had a Stalinist education!",
+    ],
+    weapon: [
+      "New gun! An argument even a Menshevik understands!",
+      "Armoured train artillery! Now in a pocket edition!",
+      "Every polemic needs a strong conclusion. This is it!",
+    ],
+    killstreak: [
+      "To the dustbin of history! All of you, form a queue!",
+      "Front after front! I ran a whole civil war like this!",
+      "You may not be interested in war. But war is very interested in you!",
+    ],
+    midboss: [
+      "Another bureaucrat retired. No pension!",
+      "There goes an outstanding mediocrity. Next!",
+    ],
+    shield: [
+      "Armour plating! Tested on sixteen fronts!",
+      "Ni mira, ni voyny! And definitely no bullets!",
+    ],
+    parry: [
+      "Return to sender! Express delivery, by armoured train!",
+      "Your bullet is refuted! Footnotes to follow!",
+      "Counter-trial! And the verdict is: you!",
+      "Permanent revolution! It keeps coming back!",
+    ],
+    boss_low: [
+      "He is wobbling! History has a dustbin with his name on it!",
+      "Their regime is in crisis! Luckily, I always pack a pamphlet!",
+    ],
+    power: [
+      "The Revolution Betrayed! I wrote it, and now it explodes!",
+      "Three volumes of history! Hardcover! Thrown hard!",
+      "Literature and Revolution! Today, mostly revolution!",
+    ],
+    burst: [
+      "Uninterrupted fire!",
+      "Nikakikh ustupok! No concessions!",
+    ],
+    over: [
+      "They airbrushed me out again. Press continue and paint me back in!",
+      "Expelled again? I know the procedure. Restart!",
+    ],
+    pause: [
+      "Even the armoured train stops for coal. Short stop!",
+      "Take your time. I will write another three volumes.",
+      "A pause? In a permanent revolution? Well. A short one.",
     ],
   },
 };

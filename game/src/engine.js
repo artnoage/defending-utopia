@@ -63,6 +63,33 @@ function mulberry32(seed) {
   };
 }
 
+/** Hero order, used for squad ids (leader-wing1-wing2, wingmen in this order) and the squad robot art. */
+export const SQUAD_ORDER = ["marx", "lenin", "mao", "rosa", "camus", "trotsky"];
+/** Chance that a ribbon clear, gold carrier, vault or each mid-boss supply slot drops a pickup (55%). */
+const DROP_CHANCE = 0.55;
+const FOUNDERS = ["marx", "lenin", "mao"];
+
+/** Wingmen allowed beside a pilot:
+ *  campaign: the three founders only (no spoilers);
+ *  New Game+ stages 1-3: any two heroes, picked at random per stage;
+ *  NG+ Revolution (4A): anyone but Trotsky; NG+ Counter-Revolution (4B): no founders (Rosa, Camus, Trotsky). */
+export function squadPool(leaderId, stageIndex, ngPlus, branch) {
+  let pool = !ngPlus ? FOUNDERS
+    : stageIndex === 4 && branch === "counter" ? ["rosa", "camus", "trotsky"]
+    : stageIndex === 4 ? SQUAD_ORDER.filter((h) => h !== "trotsky")
+    : SQUAD_ORDER;
+  pool = pool.filter((h) => h !== leaderId);
+  const pairs = [];
+  for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) pairs.push([pool[i], pool[j]]);
+  return pairs;
+}
+
+/** Route rules: the founders never betray the revolution; Trotsky only fights the counter-revolution. */
+export function branchAllowed(leaderId, branch) {
+  if (branch === "counter") return !FOUNDERS.includes(leaderId);
+  return leaderId !== "trotsky";
+}
+
 export class GameEngine {
   constructor({ leaderId = "marx", stageIndex = 1, seed = 1917, godMode = false, ngPlus = false } = {}) {
     this.seed = seed;
@@ -228,12 +255,24 @@ export class GameEngine {
     const defaultHammer = leaderId === "lenin" || leaderId === "rosa" ? "rail_lance"
       : leaderId === "mao" ? "dialectic_sniper" : "forge_piledriver";
     const defaultSickle = leaderId === "mao" ? "swarm_reaper"
-      : leaderId === "lenin" || leaderId === "camus" ? "scythe_wave" : "crescent_fan";
+      : leaderId === "lenin" || leaderId === "camus" || leaderId === "trotsky" ? "scythe_wave" : "crescent_fan";
     return { defaultHammer, defaultSickle };
   }
 
   hasPerk(id) {
     return Boolean(this.player?.perks?.some((pk) => pk.id === id && pk.timer > 0));
+  }
+
+  /** The two wingmen for this stage, in SQUAD_ORDER; re-rolled when pilot, stage, mode or route changes. */
+  currentSquad() {
+    const key = `${this.leaderId}|${this.stageIndex}|${this.ngPlus}|${this.ngPlusBranch}`;
+    if (this._squadKey !== key) {
+      const pairs = squadPool(this.leaderId, this.stageIndex, this.ngPlus, this.ngPlusBranch);
+      const pair = pairs.length ? pairs[this.ngPlus ? Math.floor(Math.random() * pairs.length) : 0] : [];
+      this._squad = pair.slice().sort((a, b) => SQUAD_ORDER.indexOf(a) - SQUAD_ORDER.indexOf(b));
+      this._squadKey = key;
+    }
+    return this._squad;
   }
 
   setLeader(leaderId) {
@@ -295,6 +334,7 @@ export class GameEngine {
   triggerBark(key, duration = 3.6, { detail = null, force = false } = {}) {
     const heroTalking = this.radioComm?.key === "hero";
     if ((this.radioComm && !(force && heroTalking)) || (this.barkCooldown > 0 && !force)) return;
+    if (this.heroTalks && !this.heroTalks()) return;
     this.barkCooldown = 8.5;
     this.triggerRadio(key, duration, detail);
   }
@@ -1825,8 +1865,7 @@ export class GameEngine {
     p.invuln = Math.max(p.invuln, 1.2);
     this.screenShake = 11;
     this._convertBulletsToStars(300);
-    const pool = ["marx", "lenin", "mao", "rosa", "camus"].filter((id) => id !== this.leaderId);
-    const others = pool.slice(0, 2);
+    const others = this.currentSquad();
     const names = others.map((id) => id.toUpperCase()).join(" & ");
     this.addPopup(p.x, p.y - 42, `${names} JOIN YOU!`, "#fde047", 1.2);
     this.emitEvent("wingmen", { leader: this.leaderId, others });
@@ -2133,7 +2172,7 @@ export class GameEngine {
     this.emitEvent("revolution_combine", { leader: this.leaderId });
     this._convertBulletsToStars(9999);
     this.lasers = [];
-    const others = ["marx", "lenin", "mao", "rosa", "camus"].filter((id) => id !== this.leaderId).slice(0, 2);
+    const others = this.currentSquad();
     this.revolutionRobot = {
       elapsed: 0,
       dockDur: 3.0,   // Full 3.0s animated 3-robot Gattai ("combination") video sequence!
@@ -3707,7 +3746,7 @@ export class GameEngine {
       if (rem <= 0) {
         this.ribbonAlive.delete(e.ribbonId);
         this.addPopup(e.x, e.y - 34, "RIBBON CLEAR!", "#38f2ff", 1.0);
-        if (this.rand() < 0.30) {
+        if (this.rand() < DROP_CHANCE) {
           const dropPool = ["propaganda", "power", "hammer_weapon", "propaganda", "sickle_weapon", "perk", "propaganda", "power", "perk", "intervention"];
           const kind = this.player.power < 2 ? "power" : dropPool[this.dropCycleIndex++ % dropPool.length];
           this.pickups.push({ x: e.x, y: e.y, vx: -85, vy: 0, kind, r: 20 });
@@ -3718,13 +3757,13 @@ export class GameEngine {
     }
 
     if (e.kind === "carrier") {
-      if (this.rand() < 0.30) {
+      if (this.rand() < DROP_CHANCE) {
         const carrierPool = ["propaganda", "power", "hammer_weapon", "propaganda", "sickle_weapon", "perk", "bomb", "propaganda", "power", "perk", "intervention", "propaganda"];
         const kind = e.dropKind === "bomb" ? "bomb" : carrierPool[this.dropCycleIndex++ % carrierPool.length];
         this.pickups.push({ x: e.x, y: e.y, vx: -80, vy: 0, kind, r: 20 });
       }
     } else if (e.kind === "vault") {
-      if (this.rand() < 0.30) {
+      if (this.rand() < DROP_CHANCE) {
         const vaultPool = ["propaganda", "power", "perk", "propaganda", "hammer_weapon", "sickle_weapon", "propaganda", "perk", "power", "intervention"];
         const kind = vaultPool[this.dropCycleIndex++ % vaultPool.length];
         this.pickups.push({ x: e.x, y: e.y, vx: -75, vy: 0, kind, r: 20 });
@@ -3741,10 +3780,10 @@ export class GameEngine {
       this._convertBulletsToStars(9999);
       this.lasers = [];
       let midDrops = 0;
-      if (this.rand() < 0.30) { this.pickups.push({ x: e.x, y: e.y - 36, vx: -80, vy: 0, kind: "power", r: 20 }); midDrops++; }
-      if (this.rand() < 0.45) { this.pickups.push({ x: e.x + 28, y: e.y, vx: -80, vy: 0, kind: "propaganda", r: 20 }); midDrops++; }
+      if (this.rand() < DROP_CHANCE) { this.pickups.push({ x: e.x, y: e.y - 36, vx: -80, vy: 0, kind: "power", r: 20 }); midDrops++; }
+      if (this.rand() < DROP_CHANCE) { this.pickups.push({ x: e.x + 28, y: e.y, vx: -80, vy: 0, kind: "propaganda", r: 20 }); midDrops++; }
       else if (this.rand() < 0.20) { this.pickups.push({ x: e.x + 28, y: e.y, vx: -80, vy: 0, kind: "intervention", r: 20 }); midDrops++; }
-      if (this.rand() < 0.30) { this.pickups.push({ x: e.x, y: e.y + 36, vx: -80, vy: 0, kind: "bomb", r: 20 }); midDrops++; }
+      if (this.rand() < DROP_CHANCE) { this.pickups.push({ x: e.x, y: e.y + 36, vx: -80, vy: 0, kind: "bomb", r: 20 }); midDrops++; }
       this.showBanner(`${e.label || "MID-BOSS"} SHATTERED!`, midDrops > 0 ? "COLLECT DROPPED SUPPLIES — ADVANCE!" : "SECTOR CLEARED — PRESS FORWARD!", 2.4, "#fbbf24");
       this.triggerBark("bark_midboss", 3.6);
     }
@@ -3842,6 +3881,24 @@ export class GameEngine {
 
   _updateLasers(dt) {
     const p = this.player;
+    // Beams leave from their boss: the beam start follows the boss, and the boss glides onto its beam line
+    // (the middle of the pair for twin beams) while it charges and fires. The lanes themselves never move.
+    const byOwner = new Map();
+    for (const l of this.lasers) {
+      if (l.ownerId == null) continue;
+      if (!byOwner.has(l.ownerId)) byOwner.set(l.ownerId, []);
+      byOwner.get(l.ownerId).push(l);
+    }
+    for (const [id, ls] of byOwner) {
+      const e = this.enemies.find((en) => en.id === id && en.hp > 0);
+      if (!e) continue;
+      const midY = ls.reduce((s, l) => s + l.y, 0) / ls.length;
+      e.y += (midY - e.y) * Math.min(1, 9 * dt);
+      for (const l of ls) {
+        if (l.dx == null) l.dx = l.x - e.x;
+        l.x = e.x + l.dx;
+      }
+    }
     const alive = [];
     for (const l of this.lasers) {
       l.timer -= dt;
@@ -3944,13 +4001,13 @@ export class GameEngine {
             : this.leaderId === "mao" ? "LITTLE RED BOOK"
             : this.leaderId === "rosa" ? "REFORM OR REVOLUTION"
             : this.leaderId === "camus" ? "THE REBEL"
+            : this.leaderId === "trotsky" ? "THE REVOLUTION BETRAYED"
             : "DAS KAPITAL";
           if (p.power < MAX_POWER_LEVEL) {
             p.power++;
             this.showBanner(`${tomeName} — LV.${p.power}${p.power === MAX_POWER_LEVEL ? " MAX!" : ""}`, "Revolutionary Firepower Upgraded!", 1.6, "#38f2ff");
             this.addPopup(p.x, p.y - 34, `${tomeName} LV.${p.power}!`, "#38f2ff", 1.1);
-            if (p.power === MAX_POWER_LEVEL) this.triggerRadio("power_max", 3.4);
-            else this.triggerBark("bark_power", 3.4);
+            this.triggerBark(p.power === MAX_POWER_LEVEL ? "power_max" : "bark_power", 3.4);
           } else {
             this.score += 2500;
             this.showBanner(`${tomeName} MAX BONUS +2,500!`, "", 1.2, "#fde047");

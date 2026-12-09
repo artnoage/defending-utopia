@@ -8,17 +8,17 @@
  */
 
 import { FIXED_DT, LEADERS, STAGES } from "./constants.js";
-import { GameEngine } from "./engine.js";
-import { ALL_BATTLE_SONGS, ArcadeAudio, SONG_TITLES } from "./audio.js";
+import { GameEngine, branchAllowed } from "./engine.js";
+import { ALL_BATTLE_SONGS, ArcadeAudio, SONG_TITLES, isBossOnlySong } from "./audio.js";
 import { GamepadManager } from "./gamepad.js";
 import { TouchController, isTouchCapable } from "./touch.js";
 import { TutorialController } from "./tutorial.js";
 import { BATTLE_CRIES, SPEAKERS, collectAllVoiceLines, getRadioComm, getStoryCutscene } from "./story.js";
-import { allHeroLines, heroLines } from "./herolines.js";
-import { GameRenderer } from "./renderer.js";
+import { HERO_LINES, allHeroLines, heroLines } from "./herolines.js";
+import { ART_LOOK, BG_SET, GameRenderer } from "./renderer.js";
 
 const BASE_LEADERS = ["marx", "lenin", "mao"];
-const ALL_LEADERS = ["marx", "lenin", "mao", "rosa", "camus"];
+const ALL_LEADERS = ["marx", "lenin", "mao", "rosa", "camus", "trotsky"];
 
 export function bootGame() {
   const canvas = document.getElementById("game-canvas");
@@ -38,6 +38,9 @@ export function bootGame() {
   const gamepad = new GamepadManager();
   const renderer = new GameRenderer(canvas);
   const engine = new GameEngine({ leaderId: "marx", seed: 1917, godMode: false });
+  // Heroes comment on only some of the things that happen (story radio always plays)
+  const HERO_TALK_CHANCE = 0.3;
+  engine.heroTalks = () => Math.random() < HERO_TALK_CHANCE;
   const tutorial = new TutorialController(engine);
   const tutorialPanel = document.getElementById("tutorial-panel");
   const tutPadWrap = document.getElementById("tut-pad-wrap");
@@ -151,12 +154,12 @@ export function bootGame() {
   }
 
   function getHomeButtons() {
-    const ids = ["btn-home-newgame", "btn-home-ngplus", "btn-home-tutorial", "btn-title-controls"];
+    const ids = ["btn-home-newgame", "btn-home-ngplus", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"];
     return ids.map((id) => document.getElementById(id)).filter((el) => el && !(el.id === "btn-home-ngplus" && !ngPlusUnlocked));
   }
 
   function syncHomeHighlight() {
-    const allIds = ["btn-home-newgame", "btn-home-ngplus", "btn-home-tutorial", "btn-title-controls"];
+    const allIds = ["btn-home-newgame", "btn-home-ngplus", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"];
     allIds.forEach((id) => document.getElementById(id)?.classList.remove("focused"));
     const btns = getHomeButtons();
     if (!btns.length) return;
@@ -253,7 +256,8 @@ export function bootGame() {
   function openBranchChoice() {
     clearAllHeldInputs();
     branchOpen = true;
-    branchCursor = 0;
+    closeRepick();
+    branchCursor = engine.leaderId === "trotsky" ? 1 : 0;
     branchOverlay?.classList.remove("hidden");
     syncBranchHighlight();
     audio.playUiTick(true);
@@ -279,7 +283,60 @@ export function bootGame() {
     audio.setTrack("title");
   }
 
+  // Route rules: Marx, Lenin and Mao never join the counter-revolution, and Trotsky only fights in it.
+  // Choosing a route the pilot refuses asks for a new pilot instead.
+  let repickBranch = null;
+  let repickCursor = 0;
+  const repickLeaders = () => unlockedLeaders().filter((lid) => branchAllowed(lid, repickBranch));
+  function openRepick(branchId) {
+    repickBranch = branchId;
+    repickCursor = 0;
+    const name = LEADERS[engine.leaderId]?.name || "This pilot";
+    const msg = branchId === "counter"
+      ? `${name} will never betray the revolution!`
+      : `${name} only fights in the counter-revolution!`;
+    const box = document.getElementById("branch-repick");
+    const msgEl = document.getElementById("branch-repick-msg");
+    const list = document.getElementById("branch-repick-pilots");
+    if (msgEl) msgEl.textContent = msg;
+    if (list) {
+      const assetBase = document.querySelector('meta[name="asset-base"]')?.content || "assets";
+      list.innerHTML = "";
+      repickLeaders().forEach((lid, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "repick-pilot";
+        b.dataset.repick = lid;
+        b.innerHTML = `<img src="${assetBase}/portrait_${lid}.webp" alt=""><span>${LEADERS[lid].name}</span>`;
+        b.addEventListener("mouseenter", () => { repickCursor = i; syncRepick(); });
+        b.addEventListener("click", () => { audio.unlock(); repickPilot(lid); });
+        list.appendChild(b);
+      });
+    }
+    box?.classList.remove("hidden");
+    syncRepick();
+    audio.playUiTick(true);
+  }
+  function syncRepick() {
+    document.querySelectorAll("[data-repick]").forEach((b, i) => b.classList.toggle("focused", i === repickCursor));
+  }
+  function closeRepick() {
+    repickBranch = null;
+    document.getElementById("branch-repick")?.classList.add("hidden");
+  }
+  function repickPilot(lid) {
+    const branchId = repickBranch;
+    closeRepick();
+    engine.setLeader(lid);
+    selectedLeader = lid;
+    audio.preloadBatch({ voiceIds: allHeroLines(lid).map((l) => l.voiceId) });
+    engine.showBanner(`${LEADERS[lid].name} TAKES THE COCKPIT!`, branchId === "counter" ? "Counter-Revolution" : "Revolution", 2.2, LEADERS[lid].accent);
+    chooseNgPlusBranch(branchId);
+  }
+
   function chooseNgPlusBranch(branchId) {
+    if (!branchAllowed(engine.leaderId, branchId)) { openRepick(branchId); return; }
+    closeRepick();
     clearAllHeldInputs();
     branchOpen = false;
     branchOverlay?.classList.add("hidden");
@@ -394,6 +451,89 @@ export function bootGame() {
     audio.playUiTick(false);
   }
 
+  // ---- Song chooser (home menu and pause menu): two columns of songs, then "Done" ----
+  const songsOverlay = document.getElementById("songs-overlay");
+  const songCells = [];
+  let songsOpen = false;
+  let songCursor = 0;
+  const songsOnLabel = () => `${ALL_BATTLE_SONGS.length - audio.songsOff.size} of ${ALL_BATTLE_SONGS.length}`;
+
+  function syncSongs(note = "") {
+    songCells.forEach((cell, i) => {
+      cell.classList.toggle("active", i === songCursor);
+      if (!cell.dataset.song) return;
+      const on = !audio.songsOff.has(cell.dataset.song);
+      cell.classList.toggle("off", !on);
+      cell.setAttribute("aria-pressed", String(on));
+      cell.classList.toggle("playing", cell.dataset.song === audio._bgmTrackKey);
+    });
+    const info = document.getElementById("songs-note");
+    if (info) {
+      info.textContent = note || `${songsOnLabel()} on. Switching a song on plays it.`;
+      info.classList.toggle("warn", !!note);
+    }
+    for (const id of ["home-songs-state", "pause-songs-state"]) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = `${songsOnLabel()} ↗`;
+    }
+  }
+
+  function buildSongs() {
+    const list = document.getElementById("songs-list");
+    if (!list) return;
+    const addCell = (parent, html, run) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pause-btn song-cell";
+      b.innerHTML = html;
+      const i = songCells.push(b) - 1;
+      b.addEventListener("mouseenter", () => { songCursor = i; syncSongs(); });
+      b.addEventListener("click", () => { audio.unlock(); songCursor = i; run(); });
+      parent.appendChild(b);
+      return b;
+    };
+    for (const file of ALL_BATTLE_SONGS) {
+      const tag = isBossOnlySong(file) ? `<span class="pause-side">boss fights</span>` : "";
+      addCell(list, `<span class="song-name"><i aria-hidden="true"></i>${SONG_TITLES[file]}</span>${tag}`, () => {
+        const ok = audio.toggleSong(file);
+        syncSongs(ok ? "" : "One song has to stay on. For silence, turn the music off.");
+        audio.playUiTick(ok);
+      }).dataset.song = file;
+    }
+    addCell(list, "<span>Switch all on</span>", () => { audio.allSongsOn(); syncSongs(); audio.playUiTick(true); });
+    addCell(document.getElementById("songs-foot"), "<span>Done</span>", closeSongs);
+    syncSongs();
+  }
+
+  function openSongs() {
+    clearAllHeldInputs();
+    songsOpen = true;
+    songCursor = 0;
+    songsOverlay?.classList.remove("hidden");
+    syncSongs();
+    audio.playUiTick(false);
+  }
+
+  function closeSongs() {
+    clearAllHeldInputs();
+    songsOpen = false;
+    songsOverlay?.classList.add("hidden");
+    audio.settleSong();
+    syncSongs();
+    syncPauseHighlight();
+    audio.playUiTick(false);
+  }
+
+  function moveSongCursor(dx, dy) {
+    const done = songCells.length - 1; // full-width last row
+    if (dy > 0) songCursor = songCursor === done ? 0 : Math.min(done, songCursor + 2);
+    else if (dy < 0) songCursor = songCursor === done ? (done - 1) & ~1 : songCursor < 2 ? done : songCursor - 2;
+    else if (dx && songCursor !== done && (songCursor ^ 1) < done) songCursor ^= 1;
+    syncSongs();
+    songCells[songCursor]?.scrollIntoView?.({ block: "nearest" });
+    audio.playUiTick(false);
+  }
+
   function restartLevel(stageIdx = engine.stageIndex) {
     const branch = engine.ngPlusBranch;
     clearAllHeldInputs();
@@ -447,7 +587,7 @@ export function bootGame() {
     set("pause-score", `Score ${Math.floor(engine.score).toLocaleString("en-US")}`);
     set("pause-hero", spk.name);
     const img = document.getElementById("pause-portrait");
-    if (img) img.src = `${audio.voiceBase.replace(/\/voices$/, "")}/${spk.portrait}.webp`;
+    if (img) img.src = renderer.assets[spk.portrait]?.src || `${audio.voiceBase.replace(/\/voices$/, "")}/${spk.portrait}.webp`;
     const quip = failed ? null : pickHeroLine("pause", lid);
     const last = failed && lastLine.get(`over:${lid}`);
     set("pause-quote", `“${quip?.text || heroLines("over", lid).find((l) => l.voiceId === last)?.text || heroLines("over", lid)[0].text}”`);
@@ -680,6 +820,7 @@ export function bootGame() {
   /** Hero one-liner: voice plus the communication box (the only place where heroes "speak" in battle). */
   function heroSay(kind, leaderId, { interrupt = true } = {}) {
     if (!interrupt && (audio._voiceSpeaking || engine.radioComm)) return false;
+    if (kind !== "over" && !engine.heroTalks()) return false; // the last words also appear on the game-over menu
     const l = pickHeroLine(kind, leaderId);
     if (!l) return false;
     const duration = lineSeconds(l.text);
@@ -850,6 +991,19 @@ export function bootGame() {
       return;
     }
 
+    if (songsOpen) {
+      if (code === "Escape" || code === "Backspace" || code === "F1" || code === "KeyB") closeSongs();
+      else if (code === "ArrowDown" || code === "KeyS") moveSongCursor(0, 1);
+      else if (code === "ArrowUp" || code === "KeyW") moveSongCursor(0, -1);
+      else if (code === "ArrowRight" || code === "KeyD") moveSongCursor(1, 0);
+      else if (code === "ArrowLeft" || code === "KeyA") moveSongCursor(-1, 0);
+      else if ((code === "Enter" || code === "Space") && !e.repeat) {
+        e.preventDefault();
+        songCells[songCursor]?.click();
+      }
+      return;
+    }
+
     if (activeCutscene) {
       // Fullscreen-safe intro/cutscene skip! Enter / Space / Backspace / Tab skip WITHOUT exiting fullscreen!
       if (code === "Enter" || code === "Space" || code === "Backspace" || code === "Tab") {
@@ -861,6 +1015,14 @@ export function bootGame() {
       return;
     }
 
+    if (branchOpen && repickBranch) {
+      const n = repickLeaders().length;
+      if (code === "ArrowLeft" || code === "KeyA") { repickCursor = (repickCursor + n - 1) % n; syncRepick(); audio.playUiTick(false); }
+      else if (code === "ArrowRight" || code === "KeyD") { repickCursor = (repickCursor + 1) % n; syncRepick(); audio.playUiTick(false); }
+      else if (code === "Enter" || code === "Space") repickPilot(repickLeaders()[repickCursor]);
+      else if (code === "Escape" || code === "Backspace") { closeRepick(); audio.playUiTick(false); }
+      return;
+    }
     if (branchOpen) {
       if (code === "ArrowLeft" || code === "KeyA") {
         branchCursor = 0; syncBranchHighlight(); audio.playUiTick(false);
@@ -995,7 +1157,7 @@ export function bootGame() {
   });
 
   // Wire Home Menu / Hangar / NG+ Branch / Modal / Pause / Drawer UI buttons
-  ["btn-home-newgame", "btn-home-ngplus", "btn-home-tutorial", "btn-title-controls"].forEach((id) => {
+  ["btn-home-newgame", "btn-home-ngplus", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"].forEach((id) => {
     const el = document.getElementById(id);
     el?.addEventListener("mouseenter", () => {
       const idx = getHomeButtons().indexOf(el);
@@ -1041,6 +1203,8 @@ export function bootGame() {
     }
     openHangar(true);
   });
+  buildSongs();
+  document.getElementById("btn-home-songs")?.addEventListener("click", () => { audio.unlock(); openSongs(); });
   document.getElementById("btn-home-kb")?.addEventListener("click", () => {
     audio.unlock();
     setKbLayout(kbLayoutId === "millennial" ? "boomer" : "millennial");
@@ -1184,6 +1348,20 @@ export function bootGame() {
     syncButtons();
   });
 
+  const bgSetState = document.getElementById("home-bgset-state");
+  if (bgSetState) bgSetState.textContent = BG_SET === "soft" ? "Soft" : "Cel";
+  document.getElementById("btn-home-bgset")?.addEventListener("click", () => {
+    try { localStorage.setItem("du_bgset", BG_SET === "soft" ? "cel" : "soft"); } catch {}
+    window.location.reload();
+  });
+
+  const lookBtn = document.getElementById("btn-look");
+  if (lookBtn) lookBtn.textContent = `🎨 Look: ${ART_LOOK === "orbitals" ? "80s cel (new)" : "Classic"}`;
+  lookBtn?.addEventListener("click", () => {
+    try { localStorage.setItem("du_look", ART_LOOK === "orbitals" ? "classic" : "orbitals"); } catch {}
+    window.location.reload();
+  });
+
   document.getElementById("btn-rumble")?.addEventListener("click", () => {
     gamepad.rumbleEnabled = !gamepad.rumbleEnabled;
     syncButtons();
@@ -1228,6 +1406,7 @@ export function bootGame() {
       }
       if (act === "resume") setPaused(false);
       else if (act === "controls") openControlsModal();
+      else if (act === "songs") openSongs();
       else if (act === "title") returnToHomeMenu();
       else {
         if (tutorial.active) { startTutorialMode(); return; }
@@ -1511,6 +1690,17 @@ export function bootGame() {
         mech: "camus_robot.png",
         glow: "rgba(56, 189, 248, 0.30)",
       },
+      trotsky: {
+        name: "LEON TROTSKY",
+        ship: "PERMANENT-40 MK-II · NG+ · COUNTER-REVOLUTION ONLY",
+        quote: "“Learn to work and to fight, and to love the comrades who stand beside you.”",
+        curtain: "Red Stars of the Fourth International",
+        voice: "Russian & English (1937 Archive)",
+        weapons: "Armoured Train (Sickle) · Red Army Cannon (Hammer)",
+        portrait: "portrait_trotsky.webp",
+        mech: "trotsky_robot.png",
+        glow: "rgba(220, 38, 38, 0.34)",
+      },
     };
     const sp = spotProfiles[selectedLeader] || spotProfiles.marx;
     const assetBase = document.querySelector('meta[name="asset-base"]')?.content || "assets";
@@ -1542,6 +1732,12 @@ export function bootGame() {
         name: "5. ALBERT CAMUS",
         ship: `SISYPHUS-42 MK-II <span class="ng-tag">NG+</span>`,
         desc: "Blazing Suns &amp; Boulders",
+      },
+      trotsky: {
+        num: 6,
+        name: "6. LEON TROTSKY",
+        ship: `PERMANENT-40 MK-II <span class="ng-tag">NG+</span>`,
+        desc: "Counter-Revolution only",
       },
     };
     document.querySelectorAll("[data-pick-leader]").forEach((card) => {
@@ -1701,6 +1897,16 @@ export function bootGame() {
     let uiConsumedFrame = false;
     if (controlsOpen) {
       if (pad.cancelEdge || pad.pauseEdge) { closeControlsModal(); uiConsumedFrame = true; }
+    } else if (songsOpen) {
+      if (pad.cancelEdge || pad.pauseEdge) { closeSongs(); uiConsumedFrame = true; }
+      else if (pad.navY !== 0) moveSongCursor(0, pad.navY);
+      else if (pad.navX !== 0) moveSongCursor(pad.navX, 0);
+      else if (pad.confirmEdge) { songCells[songCursor]?.click(); uiConsumedFrame = true; }
+    } else if (branchOpen && repickBranch) {
+      const n = repickLeaders().length;
+      if (pad.navX !== 0) { repickCursor = (repickCursor + (pad.navX > 0 ? 1 : n - 1)) % n; syncRepick(); audio.playUiTick(false); }
+      else if (pad.confirmEdge) { repickPilot(repickLeaders()[repickCursor]); uiConsumedFrame = true; }
+      else if (pad.cancelEdge) { closeRepick(); uiConsumedFrame = true; }
     } else if (branchOpen) {
       if (pad.navX !== 0 || pad.navY !== 0) {
         branchCursor = (branchCursor + 1) % 2;
@@ -1864,7 +2070,10 @@ export function bootGame() {
   // Full-level & full-campaign offline-safe preloader (prioritizes Intro + Stage 1, then caches Stages 2-3!)
   const stagePreloadPromises = {};
   function startFullCampaignPreload() {
-    const allVoiceIds = collectAllVoiceLines().map((l) => l.voiceId);
+    // Heroes who have lines but are not selectable yet (Trotsky) are not downloaded
+    const allVoiceIds = collectAllVoiceLines()
+      .filter((l) => !(l.speakerId in HERO_LINES) || ALL_LEADERS.includes(l.speakerId))
+      .map((l) => l.voiceId);
     const s1Voices = allVoiceIds.filter((id) =>
       id.startsWith("intro_") || id.startsWith("cry_") || id.includes("s1_") || id.startsWith("rad_pwr_")
     );
