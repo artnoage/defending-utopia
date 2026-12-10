@@ -34,6 +34,8 @@ export class TouchController {
     this.shieldHeld = false;
     this.focusHeld = false;
     this.onFirstTouch = null;
+    // Phones: the ship fires on its own while the steering thumb is down (lift it to refill the bar).
+    this.autoFireOnDrag = true;
 
     this._onPointerDown = (e) => {
       if (e.pointerType !== "touch" && !this.enabled) return;
@@ -141,7 +143,7 @@ export class TouchController {
       touchDx: dx,
       touchDy: dy,
       isDragging: this.isDragging,
-      fire: this.fireHeld || ft,
+      fire: this.fireHeld || ft || (this.autoFireOnDrag && this.isDragging),
       fireEdge: ft,
       shield: this.shieldHeld,
       rapidBurst: br,

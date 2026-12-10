@@ -57,7 +57,9 @@ export function bootGame() {
 
   const mobilePad = document.getElementById("mobile-pad");
   const skipBtn = document.getElementById("btn-skip-cutscene");
-  const touch = new TouchController([canvas, mobilePad], canvas);
+  // The whole area around the game picture steers too (landscape phones have dark side strips).
+  const viewportShell = document.querySelector(".viewport-shell");
+  const touch = new TouchController([viewportShell || canvas, mobilePad], canvas);
   touch.onFirstTouch = () => {
     audio.unlock();
     document.body.classList.add("touch-ui");
@@ -719,8 +721,19 @@ export function bootGame() {
     updateMusicTrack();
   }
 
+  // Phones: hide the browser bars and hold landscape for the run (Android; iPhone Safari has no such API).
+  function enterPhoneFullscreen() {
+    const phone = document.body.classList.contains("touch-ui") && Math.min(innerWidth, innerHeight) <= 540;
+    const root = document.documentElement;
+    if (!phone || document.fullscreenElement || !root.requestFullscreen) return;
+    root.requestFullscreen({ navigationUI: "hide" })
+      .then(() => screen.orientation?.lock?.("landscape"))
+      .catch(() => {});
+  }
+
   function launchGame(forceNgPlus = ngPlusMode) {
     audio.unlock();
+    enterPhoneFullscreen();
     const isNg = Boolean(forceNgPlus && ngPlusUnlocked);
     ngPlusMode = isNg;
     selectedStage = 1;
