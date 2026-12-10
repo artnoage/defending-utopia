@@ -7,7 +7,7 @@
  *   - Full-Window 16:9 Viewport + Pause Menu + Collapsible Test & Scene Drawer
  */
 
-import { FIXED_DT, LEADERS, STAGES } from "./constants.js";
+import { DIFFICULTIES, DIFFICULTY_ORDER, FIXED_DT, LEADERS, STAGES } from "./constants.js";
 import { GameEngine, branchAllowed } from "./engine.js";
 import { ALL_BATTLE_SONGS, ArcadeAudio, SONG_TITLES, isBossOnlySong } from "./audio.js";
 import { GamepadManager } from "./gamepad.js";
@@ -37,7 +37,19 @@ export function bootGame() {
   const audio = new ArcadeAudio();
   const gamepad = new GamepadManager();
   const renderer = new GameRenderer(canvas);
-  const engine = new GameEngine({ leaderId: "marx", seed: 1917, godMode: false });
+  const urlDiff = (() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get("diff")?.toLowerCase();
+      if (q && DIFFICULTIES[q]) return q;
+    } catch {}
+    try {
+      const saved = localStorage.getItem("du_difficulty")?.toLowerCase();
+      if (saved && DIFFICULTIES[saved]) return saved;
+    } catch {}
+    return "easy";
+  })();
+  let selectedDifficulty = urlDiff;
+  const engine = new GameEngine({ leaderId: "marx", seed: 1917, godMode: false, difficulty: selectedDifficulty });
   // Heroes comment on only some of the things that happen (story radio always plays)
   const HERO_TALK_CHANCE = 0.3;
   engine.heroTalks = () => Math.random() < HERO_TALK_CHANCE;
@@ -155,13 +167,32 @@ export function bootGame() {
     });
   }
 
+  function setDifficulty(diffId, { announce = false } = {}) {
+    const id = DIFFICULTIES[diffId] ? diffId : "easy";
+    selectedDifficulty = id;
+    engine.setDifficulty(id);
+    try { localStorage.setItem("du_difficulty", id); } catch {}
+    syncButtons();
+    audio.playUiTick(false);
+    if (announce && started) {
+      const cfg = DIFFICULTIES[id];
+      engine.showBanner(`DIFFICULTY — ${cfg.badge}`, cfg.summary, 2.0, id === "hard" ? "#fb7185" : id === "medium" ? "#fde047" : "#86efac");
+    }
+  }
+
+  function cycleDifficulty(delta = 1) {
+    const idx = Math.max(0, DIFFICULTY_ORDER.indexOf(selectedDifficulty));
+    const next = DIFFICULTY_ORDER[(idx + delta + DIFFICULTY_ORDER.length) % DIFFICULTY_ORDER.length];
+    setDifficulty(next);
+  }
+
   function getHomeButtons() {
-    const ids = ["btn-home-newgame", "btn-home-ngplus", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"];
+    const ids = ["btn-home-newgame", "btn-home-ngplus", "btn-home-difficulty", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"];
     return ids.map((id) => document.getElementById(id)).filter((el) => el && !(el.id === "btn-home-ngplus" && !ngPlusUnlocked));
   }
 
   function syncHomeHighlight() {
-    const allIds = ["btn-home-newgame", "btn-home-ngplus", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"];
+    const allIds = ["btn-home-newgame", "btn-home-ngplus", "btn-home-difficulty", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"];
     allIds.forEach((id) => document.getElementById(id)?.classList.remove("focused"));
     const btns = getHomeButtons();
     if (!btns.length) return;
@@ -584,7 +615,8 @@ export function bootGame() {
     row("restart_game").hidden = tut;
     set("pause-title", failed ? "MECHA DESTROYED" : "PAUSED");
     const code = engine.stageIndex === 4 ? (engine.ngPlusBranch === "counter" ? "LEVEL 4B" : "LEVEL 4A") : `LEVEL ${engine.stageIndex}`;
-    set("pause-stage", tut ? "TUTORIAL" : `${code} · ${engine.stage.title}`);
+    const diffBadge = DIFFICULTIES[engine.difficulty]?.badge || "EASY";
+    set("pause-stage", tut ? "TUTORIAL" : `${code} · ${engine.stage.title} · ${diffBadge}`);
     set("pause-restart-label", tut ? "Restart tutorial" : `Restart level ${engine.stageIndex}`);
     set("pause-score", `Score ${Math.floor(engine.score).toLocaleString("en-US")}`);
     set("pause-hero", spk.name);
@@ -738,7 +770,7 @@ export function bootGame() {
     ngPlusMode = isNg;
     selectedStage = 1;
     engine.ngPlusBranch = "revolution";
-    engine.reset(selectedLeader, 1917, 1, null, isNg);
+    engine.reset(selectedLeader, 1917, 1, null, isNg, selectedDifficulty);
     audio.preloadBatch({ voiceIds: allHeroLines(selectedLeader).map((l) => l.voiceId) });
     started = true;
     paused = false;
@@ -1070,6 +1102,10 @@ export function bootGame() {
           homeCursor = (homeCursor + homeBtns.length - 1) % homeBtns.length;
           syncHomeHighlight();
           audio.playUiTick(false);
+        } else if ((code === "ArrowRight" || code === "KeyD") && homeBtns[homeCursor]?.id === "btn-home-difficulty") {
+          cycleDifficulty(1);
+        } else if ((code === "ArrowLeft" || code === "KeyA") && homeBtns[homeCursor]?.id === "btn-home-difficulty") {
+          cycleDifficulty(-1);
         } else if (code === "Enter" || code === "Space") {
           homeBtns[homeCursor]?.click();
         } else if (code === "KeyF") {
@@ -1170,7 +1206,7 @@ export function bootGame() {
   });
 
   // Wire Home Menu / Hangar / NG+ Branch / Modal / Pause / Drawer UI buttons
-  ["btn-home-newgame", "btn-home-ngplus", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"].forEach((id) => {
+  ["btn-home-newgame", "btn-home-ngplus", "btn-home-difficulty", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"].forEach((id) => {
     const el = document.getElementById(id);
     el?.addEventListener("mouseenter", () => {
       const idx = getHomeButtons().indexOf(el);
@@ -1215,6 +1251,14 @@ export function bootGame() {
       return;
     }
     openHangar(true);
+  });
+  document.getElementById("btn-home-difficulty")?.addEventListener("click", () => {
+    audio.unlock();
+    cycleDifficulty(1);
+  });
+  document.getElementById("btn-hangar-difficulty")?.addEventListener("click", () => {
+    audio.unlock();
+    cycleDifficulty(1);
   });
   buildSongs();
   document.getElementById("btn-home-songs")?.addEventListener("click", () => { audio.unlock(); openSongs(); });
@@ -1601,7 +1645,23 @@ export function bootGame() {
       const stageTag = engine.stageIndex === 4
         ? (engine.ngPlusBranch === "counter" ? "STAGE 04B" : "STAGE 04A")
         : engine.stage.code;
-      topTitle.textContent = `DEFENDING UTOPIA — ${stageTag}`;
+      topTitle.textContent = `DEFENDING UTOPIA — ${stageTag} · ${DIFFICULTIES[selectedDifficulty]?.badge || "EASY"}`;
+    }
+    const diffCfg = DIFFICULTIES[selectedDifficulty] || DIFFICULTIES.easy;
+    const homeDiffBtn = document.getElementById("btn-home-difficulty");
+    const homeDiffState = document.getElementById("home-difficulty-state");
+    if (homeDiffState) {
+      homeDiffState.textContent = diffCfg.label;
+      homeDiffState.dataset.diff = diffCfg.id;
+    }
+    if (homeDiffBtn) {
+      homeDiffBtn.title = `Difficulty: ${diffCfg.label} (${diffCfg.summary}) — click or press Left/Right to change`;
+    }
+    const hangarDiffBtn = document.getElementById("btn-hangar-difficulty");
+    if (hangarDiffBtn) {
+      hangarDiffBtn.textContent = `Difficulty: ${diffCfg.label}`;
+      hangarDiffBtn.dataset.diff = diffCfg.id;
+      hangarDiffBtn.title = `${diffCfg.label}: ${diffCfg.summary} — click to switch`;
     }
     const sb = document.getElementById("btn-story-toggle");
     if (sb) {
@@ -1942,7 +2002,9 @@ export function bootGame() {
         if (pad.cancelEdge) { closeHangarToHome(); uiConsumedFrame = true; }
       } else {
         const homeBtns = getHomeButtons();
-        if (pad.navX !== 0 || pad.navY !== 0) {
+        if (pad.navX !== 0 && homeBtns[homeCursor]?.id === "btn-home-difficulty") {
+          cycleDifficulty(pad.navX > 0 ? 1 : -1);
+        } else if (pad.navX !== 0 || pad.navY !== 0) {
           const delta = (pad.navY !== 0 ? pad.navY : pad.navX) > 0 ? 1 : -1;
           homeCursor = (homeCursor + delta + homeBtns.length * 4) % homeBtns.length;
           syncHomeHighlight();
@@ -2448,6 +2510,8 @@ export function bootGame() {
     startTutorialMode,
     setKbLayout,
     getKbLayout: () => kbLayoutId,
+    setDifficulty,
+    getDifficulty: () => selectedDifficulty,
     unlockNgPlus,
     openHangar,
     openBranchChoice,

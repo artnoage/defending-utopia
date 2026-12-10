@@ -330,3 +330,38 @@ export const STAGES = {
 };
 
 export const STAGE1_ZONES = STAGES[1].zoneNames;
+
+/** Intermediate (mid-boss) global base health multiplier (+30% across all difficulties). */
+export const MIDBOSS_HP_MUL = 1.3;
+
+export const DIFFICULTY_ORDER = ["easy", "medium", "hard"];
+
+export const DIFFICULTIES = {
+  easy: {
+    id: "easy",
+    label: "Easy",
+    badge: "EASY",
+    summary: "Baseline balance",
+    enemyHpMul: 1.0,
+    playerShotSpeedMul: 1.0,
+    enemyShotSpeedMul: 1.0,
+  },
+  medium: {
+    id: "medium",
+    label: "Medium",
+    badge: "MEDIUM",
+    summary: "-15% your shots · +15% enemy shots",
+    enemyHpMul: 1.0,
+    playerShotSpeedMul: 0.85,
+    enemyShotSpeedMul: 1.15,
+  },
+  hard: {
+    id: "hard",
+    label: "Hard",
+    badge: "HARD",
+    summary: "1.5x enemy HP · +30% enemy shots · -15% your shots",
+    enemyHpMul: 1.5,
+    playerShotSpeedMul: 0.85,
+    enemyShotSpeedMul: 1.3,
+  },
+};

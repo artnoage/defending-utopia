@@ -238,6 +238,7 @@
   .hangar-head-titles h2 {
     margin: 0; font-size: clamp(18px, 2vw, 24px); color: #fff6e0; letter-spacing: 0.06em;
   }
+  .hangar-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   .hangar-mode-pill {
     padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
     text-transform: uppercase; background: rgba(243, 198, 87, 0.12);
@@ -246,6 +247,22 @@
   .hangar-mode-pill.ngplus {
     background: rgba(244, 63, 94, 0.16); border-color: rgba(251, 113, 133, 0.55); color: #fecdd3;
   }
+  .hangar-diff-pill {
+    padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
+    text-transform: uppercase; cursor: pointer; white-space: nowrap;
+    background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(134, 239, 172, 0.52); color: #bbf7d0;
+    transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+  }
+  .hangar-diff-pill:hover { filter: brightness(1.12); }
+  .hangar-diff-pill[data-diff="medium"] {
+    background: rgba(245, 158, 11, 0.16); border-color: rgba(253, 224, 71, 0.58); color: #fde047;
+  }
+  .hangar-diff-pill[data-diff="hard"] {
+    background: rgba(239, 68, 68, 0.18); border-color: rgba(251, 113, 133, 0.65); color: #fda4af;
+  }
+  #home-difficulty-state[data-diff="easy"] { color: #86efac !important; }
+  #home-difficulty-state[data-diff="medium"] { color: #fde047 !important; }
+  #home-difficulty-state[data-diff="hard"] { color: #fda4af !important; }
 
   .hangar-spotlight {
     position: relative; flex: 1 1 auto; min-height: 0;
@@ -459,11 +476,11 @@
   }
 
   .home-menu-list {
-    width: min(352px, 100%); margin-top: clamp(18px, 2.8vh, 30px);
+    width: min(352px, 100%); margin-top: clamp(12px, 2vh, 22px);
     display: flex; flex-direction: column;
   }
   .home-cta {
-    width: 100%; min-height: 50px; padding: 12px 18px; margin-bottom: 10px;
+    width: 100%; min-height: 46px; padding: 10px 18px; margin-bottom: 6px;
     border-radius: 5px; border: 1px solid #f7d97e; cursor: pointer;
     background: linear-gradient(100deg, #f3c657 0%, #e59c2e 100%);
     color: #141218; font-size: 15.5px; font-weight: 900; letter-spacing: 0.04em;
@@ -482,7 +499,7 @@
   }
 
   .home-row {
-    position: relative; width: 100%; min-height: 43px; padding: 10px 6px;
+    position: relative; width: 100%; min-height: 37px; padding: 7px 6px;
     background: none; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.14);
     color: #f4f1e6; font-size: 14.5px; font-weight: 650; letter-spacing: 0.015em;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -953,7 +970,7 @@
     .home-sub { display: none; }
     .home-menu-list { margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
     .home-menu-list .home-cta, .home-row-split { grid-column: 1 / -1; }
-    .home-menu-list > .home-row .row-meta { display: none; }
+    .home-menu-list > .home-row:not(#btn-home-difficulty) .row-meta { display: none; }
     .home-bottom-bar { position: absolute; right: 16px; bottom: 10px; flex-direction: column; align-items: flex-end; }
     .home-cta { min-height: 40px; padding: 8px 14px; margin-bottom: 6px; font-size: 14px; }
     .home-row { min-height: 34px; padding: 6px 4px; font-size: 13px; }
@@ -1450,6 +1467,10 @@
                 <span id="ngplus-label">New Game+</span>
                 <span id="ngplus-sub" class="row-meta">Clear once to unlock</span>
               </button>
+              <button id="btn-home-difficulty" class="home-row" type="button" title="Switch difficulty: Easy, Medium, or Hard">
+                <span>Difficulty</span>
+                <span id="home-difficulty-state" class="row-meta" data-diff="easy">Easy</span>
+              </button>
               <button id="btn-home-tutorial" class="home-row" type="button">
                 <span>Interactive Tutorial</span>
                 <span class="row-meta">Controls &amp; Parry ↗</span>
@@ -1516,7 +1537,10 @@
                 <h2 id="hangar-title">SELECT YOUR PILOT</h2>
               </div>
             </div>
-            <span id="hangar-mode-pill" class="hangar-mode-pill">Campaign · Stages 1–3</span>
+            <div class="hangar-head-right">
+              <button id="btn-hangar-difficulty" class="hangar-diff-pill" data-diff="easy" type="button" title="Click to switch difficulty">Difficulty: Easy</button>
+              <span id="hangar-mode-pill" class="hangar-mode-pill">Campaign · Stages 1–3</span>
+            </div>
           </header>
 
           <div class="hangar-spotlight">

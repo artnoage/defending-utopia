@@ -16,11 +16,13 @@ import {
   ARENA_H,
   ARENA_W,
   CRIMSON_PERKS,
+  DIFFICULTIES,
   FIXED_DT,
   HAMMER_WEAPONS,
   LASER_TELEGRAPH_SEC,
   LEADERS,
   MAX_POWER_LEVEL,
+  MIDBOSS_HP_MUL,
   MIN_ESCAPE_GAP_PX,
   PLAYER_GRAZE_R,
   PLAYER_HITBOX_R,
@@ -91,18 +93,27 @@ export function branchAllowed(leaderId, branch) {
 }
 
 export class GameEngine {
-  constructor({ leaderId = "marx", stageIndex = 1, seed = 1917, godMode = false, ngPlus = false } = {}) {
+  constructor({ leaderId = "marx", stageIndex = 1, seed = 1917, godMode = false, ngPlus = false, difficulty = "easy" } = {}) {
     this.seed = seed;
     this.godMode = godMode;
     this.ngPlus = Boolean(ngPlus);
     this.ngPlusBranch = "revolution"; // "revolution" | "counter" (chosen on NG+ Stage 4!)
-    this.reset(leaderId, seed, stageIndex, null, this.ngPlus);
+    this.difficulty = DIFFICULTIES[difficulty] ? difficulty : "easy";
+    this.difficultyConfig = DIFFICULTIES[this.difficulty];
+    this.reset(leaderId, seed, stageIndex, null, this.ngPlus, this.difficulty);
   }
 
-  reset(leaderId = this.leaderId || "marx", seed = this.seed, stageIndex = 1, carry = null, ngPlus = this.ngPlus) {
+  setDifficulty(difficulty) {
+    const id = DIFFICULTIES[difficulty] ? difficulty : "easy";
+    this.difficulty = id;
+    this.difficultyConfig = DIFFICULTIES[id];
+  }
+
+  reset(leaderId = this.leaderId || "marx", seed = this.seed, stageIndex = 1, carry = null, ngPlus = this.ngPlus, difficulty = this.difficulty) {
     this.leaderId = LEADERS[leaderId] ? leaderId : "marx";
     this.leader = LEADERS[this.leaderId];
     this.ngPlus = Boolean(ngPlus);
+    this.setDifficulty(difficulty);
     this.stageIndex = STAGES[stageIndex] ? stageIndex : 1;
     this.stage = STAGES[this.stageIndex];
     this.rand = mulberry32(seed + this.stageIndex * 997);
@@ -224,7 +235,7 @@ export class GameEngine {
     this.timeline = this._buildStageTimeline(this.stageIndex);
     this.showBanner(
       `${this.stage.code} — ${this.stage.title}`,
-      `${this.stage.difficultyLabel} • Hunt Gold Carriers & Ribbons for Power Cores!`,
+      `${this.difficultyConfig.badge} · ${this.stage.difficultyLabel} • Hunt Gold Carriers & Ribbons for Power Cores!`,
       3.0,
       this.stageIndex === 4 ? "#fb7185" : this.stageIndex === 3 ? "#facc15" : this.stageIndex === 2 ? "#34d399" : "#38f2ff"
     );
@@ -774,8 +785,10 @@ export class GameEngine {
   // Enemy & Boss Spawners (Difficulty-scaled cleanly by stage, 0.5x snappy HP!)
   // -------------------------------------------------------------------------
 
-  _hp(base) {
-    return Math.max(1, Math.round(base * this.stage.hpMul * 0.5));
+  _hp(base, midBoss = false) {
+    const midMul = midBoss ? MIDBOSS_HP_MUL : 1.0;
+    const diffMul = this.difficultyConfig?.enemyHpMul ?? 1.0;
+    return Math.max(1, Math.round(base * this.stage.hpMul * 0.5 * midMul * diffMul));
   }
   _spd(base) {
     return base * this.stage.speedMul;
@@ -927,8 +940,8 @@ export class GameEngine {
       targetX: ARENA_W - 220,
       targetY: ARENA_H * 0.5,
       r: 68,
-      hp: this._hp(mk2 ? 5850 : 4650),
-      maxHp: this._hp(mk2 ? 5850 : 4650),
+      hp: this._hp(mk2 ? 5850 : 4650, true),
+      maxHp: this._hp(mk2 ? 5850 : 4650, true),
       age: 0,
       phase: 1,
       maxPhases: 2,
@@ -957,8 +970,8 @@ export class GameEngine {
       targetX: ARENA_W - 220,
       targetY: ARENA_H * 0.5,
       r: 72,
-      hp: this._hp(proxy ? 6750 : 6150),
-      maxHp: this._hp(proxy ? 6750 : 6150),
+      hp: this._hp(proxy ? 6750 : 6150, true),
+      maxHp: this._hp(proxy ? 6750 : 6150, true),
       age: 0,
       phase: 1,
       maxPhases: 2,
@@ -997,8 +1010,8 @@ export class GameEngine {
       targetX: ARENA_W - 225,
       targetY: ARENA_H * 0.5,
       r: 76,
-      hp: this._hp(5700),
-      maxHp: this._hp(5700),
+      hp: this._hp(5700, true),
+      maxHp: this._hp(5700, true),
       age: 0,
       phase: 1,
       maxPhases: 2,
@@ -1027,8 +1040,8 @@ export class GameEngine {
       targetX: ARENA_W - 225,
       targetY: ARENA_H * 0.5,
       r: 78,
-      hp: this._hp(6450),
-      maxHp: this._hp(6450),
+      hp: this._hp(6450, true),
+      maxHp: this._hp(6450, true),
       age: 0,
       phase: 1,
       maxPhases: 2,
@@ -1057,8 +1070,8 @@ export class GameEngine {
       targetX: ARENA_W - 230,
       targetY: ARENA_H * 0.5,
       r: 82,
-      hp: this._hp(6750),
-      maxHp: this._hp(6750),
+      hp: this._hp(6750, true),
+      maxHp: this._hp(6750, true),
       age: 0,
       phase: 1,
       maxPhases: 2,
@@ -1088,8 +1101,8 @@ export class GameEngine {
       targetX: ARENA_W - 230,
       targetY: ARENA_H * 0.5,
       r: 84,
-      hp: this._hp(7200),
-      maxHp: this._hp(7200),
+      hp: this._hp(7200, true),
+      maxHp: this._hp(7200, true),
       age: 0,
       phase: 1,
       maxPhases: 2,
@@ -1106,7 +1119,7 @@ export class GameEngine {
   _spawnMonopolyBaron(startPhase = 1, asMidBoss = false) {
     if (!asMidBoss && this.bossSpawned) return;
     if (!asMidBoss) this.bossSpawned = true;
-    const maxHp = asMidBoss ? this._hp(6600) : this._hp(22000);
+    const maxHp = asMidBoss ? this._hp(6600, true) : this._hp(22000);
     const hp = startPhase === 3 ? maxHp * 0.30 : startPhase === 2 ? maxHp * 0.63 : maxHp;
     const label = asMidBoss ? "MONOPOLY BARON MK-II" : "MONOPOLY BARON DREADNOUGHT";
     this.showBanner(asMidBoss ? "WARNING — MID-BOSS" : "WARNING — STAGE 01 BOSS", label, 2.9, "#ef4444");
@@ -1143,7 +1156,7 @@ export class GameEngine {
   _spawnAlgorithmicHydra(startPhase = 1, asMidBoss = false) {
     if (!asMidBoss && this.bossSpawned) return;
     if (!asMidBoss) this.bossSpawned = true;
-    const maxHp = asMidBoss ? this._hp(7050) : this._hp(23500);
+    const maxHp = asMidBoss ? this._hp(7050, true) : this._hp(23500);
     const hp = startPhase === 3 ? maxHp * 0.30 : startPhase === 2 ? maxHp * 0.63 : maxHp;
     const label = asMidBoss ? "HYDRA ESCORT UNIT" : "THE ALGORITHMIC HYDRA";
     this.showBanner(asMidBoss ? "WARNING — MID-BOSS" : "WARNING — STAGE 02 BOSS", label, 2.9, "#38f2ff");
@@ -1237,8 +1250,8 @@ export class GameEngine {
       targetX: ARENA_W - 235,
       targetY: ARENA_H * 0.5,
       r: 82,
-      hp: this._hp(7200),
-      maxHp: this._hp(7200),
+      hp: this._hp(7200, true),
+      maxHp: this._hp(7200, true),
       age: 0,
       phase: 1,
       maxPhases: 2,
@@ -1267,8 +1280,8 @@ export class GameEngine {
       targetX: ARENA_W - 235,
       targetY: ARENA_H * 0.5,
       r: 86,
-      hp: this._hp(7600),
-      maxHp: this._hp(7600),
+      hp: this._hp(7600, true),
+      maxHp: this._hp(7600, true),
       age: 0,
       phase: 1,
       maxPhases: 2,
@@ -1345,8 +1358,8 @@ export class GameEngine {
       targetX: ARENA_W - 235,
       targetY: ARENA_H * 0.5,
       r: 82,
-      hp: this._hp(7200),
-      maxHp: this._hp(7200),
+      hp: this._hp(7200, true),
+      maxHp: this._hp(7200, true),
       age: 0,
       phase: 1,
       maxPhases: 2,
@@ -1377,8 +1390,8 @@ export class GameEngine {
       targetX: ARENA_W - 235,
       targetY: ARENA_H * 0.5,
       r: 86,
-      hp: this._hp(7600),
-      maxHp: this._hp(7600),
+      hp: this._hp(7600, true),
+      maxHp: this._hp(7600, true),
       age: 0,
       phase: 1,
       maxPhases: 2,
@@ -1439,7 +1452,19 @@ export class GameEngine {
 
   spawnEnemyBullet({ x, y, vx, vy, r = 6.5, color = "lime", shape = "orb", parryable = false }) {
     const propMul = this.propagandaTimer > 0 ? 0.80 : 1.0; // Propaganda weakens enemy velocity/fire power by 20%!
-    this.enemyBullets.push({ x, y, vx: vx * propMul, vy: vy * propMul, r, color, shape, parryable, grazed: false, age: 0 });
+    const diffMul = this.difficultyConfig?.enemyShotSpeedMul ?? 1.0;
+    const mul = propMul * diffMul;
+    this.enemyBullets.push({ x, y, vx: vx * mul, vy: vy * mul, r, color, shape, parryable, grazed: false, age: 0 });
+  }
+
+  _scalePlayerBulletSpeed(b) {
+    const mul = this.difficultyConfig?.playerShotSpeedMul ?? 1.0;
+    if (mul !== 1.0) {
+      b.vx *= mul;
+      b.vy *= mul;
+      if (b.waveAmp) b.waveAmp *= mul;
+    }
+    return b;
   }
 
   spawnParticles(x, y, color, count = 8, speed = 150) {
@@ -2028,16 +2053,16 @@ export class GameEngine {
           w.fireTimer = 0.23;
           if (w.leaderId === "marx") {
             for (const [oy, vy] of [[-12, -22], [0, 0], [12, 22]]) {
-              this.playerBullets.push({ x: w.x + 34, y: w.y + oy, vx: 880, vy, r: 6, dmg: 8, color: "#38f2ff" });
+              this.playerBullets.push(this._scalePlayerBulletSpeed({ x: w.x + 34, y: w.y + oy, vx: 880, vy, r: 6, dmg: 8, color: "#38f2ff" }));
             }
           } else if (w.leaderId === "lenin") {
             for (const oy of [-8, 8]) {
-              this.playerBullets.push({ x: w.x + 38, y: w.y + oy, vx: 1060, vy: 0, r: 6.5, dmg: 10, color: "#fbbf24", pierce: 1 });
+              this.playerBullets.push(this._scalePlayerBulletSpeed({ x: w.x + 38, y: w.y + oy, vx: 1060, vy: 0, r: 6.5, dmg: 10, color: "#fbbf24", pierce: 1 }));
             }
           } else {
             for (const deg of [-10, 0, 10]) {
               const rad = (deg * Math.PI) / 180;
-              this.playerBullets.push({ x: w.x + 34, y: w.y, vx: Math.cos(rad) * 880, vy: Math.sin(rad) * 880, r: 6, dmg: 8, color: "#34d399" });
+              this.playerBullets.push(this._scalePlayerBulletSpeed({ x: w.x + 34, y: w.y, vx: Math.cos(rad) * 880, vy: Math.sin(rad) * 880, r: 6, dmg: 8, color: "#34d399" }));
             }
           }
           if (this.particles.length < 340) {
@@ -2152,7 +2177,7 @@ export class GameEngine {
       a.fireTimer -= dt;
       if (a.fireTimer <= 0 && this.enemies.some((e) => e.age >= 0 && e.x < ARENA_W)) {
         a.fireTimer = 0.28;
-        this.playerBullets.push({ x: a.x + 24, y: a.y, vx: 900, vy: 0, r: 6.5, dmg: 12, color: "#fde047", homing: true });
+        this.playerBullets.push(this._scalePlayerBulletSpeed({ x: a.x + 24, y: a.y, vx: 900, vy: 0, r: 6.5, dmg: 12, color: "#fde047", homing: true }));
         this.spawnParticles(a.x + 22, a.y, "#ef4444", 2, 100);
       }
       kept.push(a);
@@ -2331,6 +2356,7 @@ export class GameEngine {
       const b = this.playerBullets[i];
       b.dmg *= baseDmgMul;
       if (isBurst) b.vx *= 1.14;
+      this._scalePlayerBulletSpeed(b);
       if (hasAutoOptics) b.homing = true;
     }
   }
