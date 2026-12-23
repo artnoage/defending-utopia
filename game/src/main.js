@@ -1855,7 +1855,12 @@ export function bootGame() {
     }
   }
 
+  let padShown = null;
   function updateGamepadTesterUI(padState) {
+    // Called every frame: touch the page only while the tester is open or when the controller changed
+    const now = `${padState.connected}|${padState.label}`;
+    if (!controlsOpen && now === padShown) return;
+    padShown = now;
     if (padBadge) {
       padBadge.classList.toggle("connected", padState.connected);
       padBadge.textContent = padState.connected
@@ -1946,7 +1951,27 @@ export function bootGame() {
   let lastDeviceShown = gamepad.lastUsedDevice;
   let lastConnectedShown = false;
 
+  // One error in one frame used to end the game: the next frame was only asked for at the end of a good one. Now it is
+  // asked for first and a frame that fails is left out; after 2 s of nothing but errors a line offers a fresh start.
+  let badFrames = 0;
   function frame(now) {
+    requestAnimationFrame(frame);
+    try { drawFrame(now); badFrames = 0; }
+    catch (err) {
+      if (++badFrames === 1 || badFrames === 120) console.error("frame", err);
+      renderer.ctx.reset?.();
+      if (badFrames >= 120) {
+        const c = renderer.ctx;
+        c.fillStyle = "#0b0716"; c.fillRect(0, 0, 1280, 720); c.fillStyle = "#fff"; c.font = "32px sans-serif"; c.textAlign = "center";
+        c.fillText("The game got stuck. Tap here or press Enter to reopen it.", 640, 360);
+        if (badFrames === 120) {
+          const again = (e) => { if (badFrames >= 120 && (e.type === "click" || e.key === "Enter")) location.reload(); };
+          renderer.canvas.addEventListener("click", again); window.addEventListener("keydown", again);
+        }
+      }
+    }
+  }
+  function drawFrame(now) {
     const rawDt = Math.min(0.05, (now - lastTs) / 1000);
     lastTs = now;
 
@@ -2138,8 +2163,6 @@ export function bootGame() {
         renderer.render(engine, { showDebug, focusHeld });
       }
     }
-
-    requestAnimationFrame(frame);
   }
 
   // Full-level & full-campaign offline-safe preloader (prioritizes Intro + Stage 1, then caches Stages 2-3!)

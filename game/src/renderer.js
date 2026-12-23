@@ -123,6 +123,8 @@ export class GameRenderer {
     }));
     this._filmReady = false;
     this._halationCanvas = null;
+    // The browser can take the graphics card away and give it back: tiles painted once are blank then, so paint them again.
+    canvas.addEventListener?.("contextrestored", () => { this._filmReady = false; this._grainPattern = null; this._grain = null; });
     this._halationCtx = null;
     this._grainCanvas = null;
   }
@@ -229,7 +231,7 @@ export class GameRenderer {
       const oy = (celTick * 37) % 160;
       ctx.save();
       ctx.globalAlpha = 0.32;
-      const pat = ctx.createPattern(this._grainCanvas, "repeat");
+      const pat = (this._grainPattern ||= ctx.createPattern(this._grainCanvas, "repeat")); // once, not 60 times a second
       if (pat) {
         ctx.translate(-ox, -oy);
         ctx.fillStyle = pat;
@@ -253,10 +255,13 @@ export class GameRenderer {
     ctx.fillRect(0, 0, ARENA_W, ARENA_H);
 
     // Subtle analog CRT scanline micro-texture (delicate, zero blur)
-    ctx.fillStyle = "rgba(28, 20, 48, 0.045)";
-    for (let y = 0; y < ARENA_H; y += 4) {
-      ctx.fillRect(0, y, ARENA_W, 1);
+    // (one path, one fill: the same pixels as 180 separate rectangles)
+    if (!this._scanlines) {
+      this._scanlines = new Path2D();
+      for (let y = 0; y < ARENA_H; y += 4) this._scanlines.rect(0, y, ARENA_W, 1);
     }
+    ctx.fillStyle = "rgba(28, 20, 48, 0.045)";
+    ctx.fill(this._scanlines);
 
     ctx.restore();
   }
