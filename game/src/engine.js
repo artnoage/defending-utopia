@@ -44,6 +44,7 @@ import {
   fireStageShark,
   fireStageVault,
   parryCounter,
+  PARRY_CHARGE_MAX,
   PARRY_WINDOW,
   registerParry,
   specialClearance,
@@ -90,6 +91,35 @@ export function squadPool(leaderId, stageIndex, ngPlus, branch) {
 export function branchAllowed(leaderId, branch) {
   if (branch === "counter") return !FOUNDERS.includes(leaderId);
   return leaderId !== "trotsky";
+}
+
+// Only the campaign's own milestones are resumable. An "intro" is saved as
+// soon as the previous boss falls, before the next stage has been loaded.
+export function validCheckpoint(s, ngPlusUnlocked) {
+  if (!s || !SQUAD_ORDER.includes(s.leaderId) || typeof s.ngPlus !== "boolean" ||
+      (!ngPlusUnlocked && (s.ngPlus || !FOUNDERS.includes(s.leaderId))) ||
+      !Number.isInteger(s.stage) || s.stage < 1 || s.stage > (s.ngPlus ? 4 : 3) ||
+      typeof s.difficulty !== "string" || !Object.hasOwn(DIFFICULTIES, s.difficulty) ||
+      !["intro", "start", "mid1", "zone2", "mid2", "zone3", "boss"].includes(s.section)) return false;
+  if (s.stage === 1 && s.section === "intro") return false;
+  if (s.stage === 4 && s.section !== "intro") {
+    if (!["revolution", "counter"].includes(s.branch) || !branchAllowed(s.leaderId, s.branch)) return false;
+  } else if (s.branch !== null) return false;
+  if (s.section !== "intro") {
+    if (![0, 1].includes(s.form) || !Array.isArray(s.squad) || s.squad.length !== 2 ||
+        !squadPool(s.leaderId, s.stage, s.ngPlus, s.branch).some(([a, b]) => a === s.squad[0] && b === s.squad[1])) return false;
+  }
+  const c = s.carry;
+  const count = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  const known = (list, k) => typeof k === "string" && Object.hasOwn(list, k);
+  return !!c && [c.score, c.graze, c.maxChain].every(n => count(n, 0, Number.MAX_SAFE_INTEGER)) &&
+    count(c.lives, 1, 5) && count(c.bombs, 0, MAX_COMRADES) && count(c.power, 1, MAX_POWER_LEVEL) &&
+    count(c.parryCharge, 0, PARRY_CHARGE_MAX - 1) && known(HAMMER_WEAPONS, c.hammerWeapon) &&
+    known(SICKLE_WEAPONS, c.sickleWeapon) && ["wingmen", "intervention"].includes(c.hammerComrade) &&
+    ["wingmen", "propaganda"].includes(c.sickleComrade) && Array.isArray(c.perks) &&
+    c.perks.length <= Object.keys(CRIMSON_PERKS).length && c.perks.every(pk =>
+      pk && known(CRIMSON_PERKS, pk.id) && pk.maxTimer === CRIMSON_PERKS[pk.id].duration &&
+      Number.isFinite(pk.timer) && pk.timer > 0 && pk.timer <= pk.maxTimer);
 }
 
 export class GameEngine {
@@ -241,10 +271,8 @@ export class GameEngine {
     );
   }
 
-  advanceToNextStage() {
-    const maxStage = this.ngPlus ? 4 : 3;
-    if (this.stageIndex >= maxStage) return false;
-    const carry = {
+  campaignCarry() {
+    return {
       score: this.score,
       graze: this.graze,
       maxChain: this.maxChain,
@@ -258,7 +286,52 @@ export class GameEngine {
       perks: this.player.perks.map((pk) => ({ ...pk })),
       parryCharge: this.player.parryCharge,
     };
-    this.reset(this.leaderId, this.seed, this.stageIndex + 1, carry, this.ngPlus);
+  }
+
+  advanceToNextStage() {
+    const maxStage = this.ngPlus ? 4 : 3;
+    if (this.stageIndex >= maxStage) return false;
+    this.reset(this.leaderId, this.seed, this.stageIndex + 1, this.campaignCarry(), this.ngPlus);
+    return true;
+  }
+
+  checkpoint(section) {
+    return {
+      section, stage: this.stageIndex + (section === "intro" ? 1 : 0),
+      leaderId: this.leaderId, difficulty: this.difficulty, ngPlus: this.ngPlus,
+      branch: this.stageIndex === 4 ? this.ngPlusBranch : null, carry: this.campaignCarry(),
+      ...(section === "intro" ? {} : { form: this.player.targetForm, squad: [...this.currentSquad()] }),
+    };
+  }
+
+  restoreCheckpoint(s, ngPlusUnlocked) {
+    if (!validCheckpoint(s, ngPlusUnlocked)) return false;
+    this.ngPlusBranch = s.branch || "revolution";
+    this.reset(s.leaderId, this.seed, s.stage, s.carry, s.ngPlus, s.difficulty);
+    if (s.section === "intro") return true;
+    // Stage transitions top up ammunition and power. Reopening the same
+    // encounter must not grant that bonus again or use the test jump's boosts.
+    this.player.bombs = s.carry.bombs;
+    this.player.power = s.carry.power;
+    this.player.morph = this.player.targetForm = s.form;
+    this._squadKey = this.squadKey();
+    this._squad = [...s.squad];
+    this.player.aegisTimer = this.player.perks.find(pk => pk.id === "aegis_surge")?.timer || 0;
+    if (s.section === "start") {
+      if (s.branch) this.setNgPlusBranch(s.branch);
+      return true;
+    }
+    // Replay the original timeline cue, including the correct route, dialogue
+    // and boss. Never bring a pilot back into a screen full of projectiles.
+    const index = this.timeline.findIndex(ev => ev.section === s.section);
+    if (index < 0) return false;
+    this.banner = null;
+    this.spawnCursor = index;
+    this.stageTime = this.timeline[index].t;
+    const [, z1, z2] = this.stage.zoneTimes;
+    this.mid1Defeated = this.stageTime >= z1;
+    this.mid2Defeated = this.stageTime >= z2;
+    this.zoneBlend = this.zoneIndex = this.mid2Defeated ? 2 : this.mid1Defeated ? 1 : 0;
     return true;
   }
 
@@ -274,9 +347,13 @@ export class GameEngine {
     return Boolean(this.player?.perks?.some((pk) => pk.id === id && pk.timer > 0));
   }
 
+  squadKey() {
+    return `${this.leaderId}|${this.stageIndex}|${this.ngPlus}|${this.ngPlusBranch}`;
+  }
+
   /** The two wingmen for this stage, in SQUAD_ORDER; re-rolled when pilot, stage, mode or route changes. */
   currentSquad() {
-    const key = `${this.leaderId}|${this.stageIndex}|${this.ngPlus}|${this.ngPlusBranch}`;
+    const key = this.squadKey();
     if (this._squadKey !== key) {
       const pairs = squadPool(this.leaderId, this.stageIndex, this.ngPlus, this.ngPlusBranch);
       const pair = pairs.length ? pairs[this.ngPlus ? Math.floor(Math.random() * pairs.length) : 0] : [];
@@ -378,6 +455,7 @@ export class GameEngine {
     const [z0, z1, z2] = s.zoneTimes;
     const evs = [];
     const at = (t, fn) => evs.push({ t, fn });
+    const encounter = (section, t, fn) => evs.push({ section, t, fn });
     // Stage 1 = 1.0x baseline, Stage 2 = +20% regular enemies, Stage 3 = +40% regular enemies!
     const cnt = (base) => Math.max(1, Math.round(base * (s.enemyCountMul || 1.0)));
 
@@ -491,48 +569,48 @@ export class GameEngine {
 
     if (stageNum === 1) {
       addAct1Waves(72);
-      at(72.0, () => {
+      encounter("mid1", 72.0, () => {
         this.triggerRadio("s1_till", 3.8);
         this._spawnCompanyTill(false);
       });
-      at(z1, () => {
+      encounter("zone2", z1, () => {
         this.showBanner("ZONE 2 — MIDNIGHT WALL STREET", "Press onward to the Orbital Exchange!", 2.5, "#38f2ff");
         this.triggerRadio("s1_zone2", 3.8);
       });
       addAct2Waves(z1);
-      at(155.0, () => {
+      encounter("mid2", 155.0, () => {
         this.emitEvent("cutscene", { sceneId: "s1_midboss" });
         this._spawnInvisibleHand(false);
       });
-      at(z2, () => {
+      encounter("zone3", z2, () => {
         this.showBanner("ZONE 3 — CENTRAL BANK VAULT CORE", "Breach the Clockwork Perimeter!", 2.5, "#34d399");
         this.triggerRadio("s1_vault_breach", 3.8);
       });
       addAct3Waves(z2);
-      at(242.0, () => {
+      encounter("boss", 242.0, () => {
         this.emitEvent("cutscene", { sceneId: "s1_boss_intro" });
         this._spawnMonopolyBaron(1, false);
       });
     } else if (stageNum === 2) {
       addAct1Waves(76);
-      at(76.0, () => {
+      encounter("mid1", 76.0, () => {
         this.triggerRadio("s2_yacht", 3.8);
         this._spawnMidYacht(); // Brand-new unique Stage 2 Mid-Boss #1!
       });
-      at(z1, () => {
+      encounter("zone2", z1, () => {
         this.showBanner("ZONE 2 — SHELL-CO SERVER CITADEL", "High-frequency defenses active!", 2.5, "#34d399");
         this.triggerRadio("s2_fortress", 3.8);
       });
       addAct2Waves(z1);
-      at(162.0, () => {
+      encounter("mid2", 162.0, () => {
         this.triggerRadio("s2_crypto", 3.8);
         this._spawnMidCrypto(); // Brand-new unique Stage 2 Mid-Boss #2!
       });
-      at(z2, () => {
+      encounter("zone3", z2, () => {
         this.showBanner("ZONE 3 — QUANTUM CORE VAULT", "Approaching the Algorithmic Hydra!", 2.5, "#38f2ff");
       });
       addAct3Waves(z2);
-      at(252.0, () => {
+      encounter("boss", 252.0, () => {
         this.emitEvent("cutscene", { sceneId: "s2_boss_intro" });
         this._spawnAlgorithmicHydra(1, false);
       });
@@ -574,13 +652,13 @@ export class GameEngine {
         this._spawnLoanSharks(cnt(4));
         this._spawnGoldCarrier(490, "bomb");
       });
-      at(82.0, () => {
+      encounter("mid1", 82.0, () => {
         this.triggerRadio("s3_sphinx", 3.8);
         this._spawnMidSphinx();
       });
 
       // Act 2 (Orbital Bullion Fleet): Armored turret picket walls, rapid shark wings & staggered escort fleets
-      at(z1, () => {
+      encounter("zone2", z1, () => {
         this.showBanner("ZONE 2 — ORBITAL BULLION FLEET", "Shatter the Imperial Escort Armada!", 2.5, "#f59e0b");
       });
       at(z1 + 3.5, () => {
@@ -615,13 +693,13 @@ export class GameEngine {
         this._spawnLoanSharks(cnt(5));
         this._spawnSwarmerRibbon(cnt(7), 360, 150);
       });
-      at(172.0, () => {
+      encounter("mid2", 172.0, () => {
         this.triggerRadio("s3_seraph", 3.8);
         this._spawnMidSeraph();
       });
 
       // Act 3 (Sovereign Golden Sanctum): Royal Guard citadels & criss-crossing orbital gauntlet into Leviathan!
-      at(z2, () => {
+      encounter("zone3", z2, () => {
         this.showBanner("ZONE 3 — SOVEREIGN GOLDEN SANCTUM", "Final approach to the Central Reserve!", 2.6, "#facc15");
         this.triggerRadio("s3_throne", 3.8);
       });
@@ -654,55 +732,55 @@ export class GameEngine {
         this._spawnBullFormation("sine", cnt(5), 360, 0.35);
         this._spawnSwarmerRibbon(cnt(7), 220, 130);
       });
-      at(265.0, () => {
+      encounter("boss", 265.0, () => {
         this.emitEvent("cutscene", { sceneId: "s3_boss_intro" });
         this._spawnReserveLeviathan(1);
       });
     } else if (this.ngPlusBranch === "counter") {
       // STAGE 4B: COUNTER-REVOLUTION PATH — FIGHT AGAINST THE REVOLUTIONARIES (Lenin/Marx, Mao/Rosa & THE REVOLUTION ROBOT!)
       addAct1Waves(86);
-      at(86.0, () => {
+      encounter("mid1", 86.0, () => {
         this.triggerRadio("s4_cnt_mid1", 4.0);
         this._spawnMidRev1();
       });
-      at(z1, () => {
+      encounter("zone2", z1, () => {
         this.showBanner("ZONE 2 — PEOPLE'S CITADEL", "Break through the Red Guard Counter-Attack!", 2.5, "#facc15");
       });
       addAct2Waves(z1);
-      at(178.0, () => {
+      encounter("mid2", 178.0, () => {
         this.triggerRadio("s4_cnt_mid2", 4.0);
         this._spawnMidRev2();
       });
-      at(z2, () => {
+      encounter("zone3", z2, () => {
         this.showBanner("ZONE 3 — HALL OF THE REVOLUTION", "The United Revolutionaries deploy their ultimate weapon!", 2.6, "#ef4444");
         this.triggerRadio("s4_cnt_dome", 3.8);
       });
       addAct3Waves(z2);
-      at(274.0, () => {
+      encounter("boss", 274.0, () => {
         this.emitEvent("cutscene", { sceneId: "s4_counter_boss_intro" });
         this._spawnRevBoss(1);
       });
     } else {
       // STAGE 4A: DEFEND THE REVOLUTION — THE GRAND REFORMIST (278s! +55% enemies + 2 unique mid-bosses + Ultimate Boss!)
       addAct1Waves(86);
-      at(86.0, () => {
+      encounter("mid1", 86.0, () => {
         this.triggerRadio("s4_voucher", 4.0);
         this._spawnMidVoucher();
       });
-      at(z1, () => {
+      encounter("zone2", z1, () => {
         this.showBanner("ZONE 2 — FRANCHISE BOULEVARD", "Tear down the Neon Privatization Mirage!", 2.5, "#fb7185");
       });
       addAct2Waves(z1);
-      at(178.0, () => {
+      encounter("mid2", 178.0, () => {
         this.triggerRadio("s4_franchise", 4.0);
         this._spawnMidFranchise();
       });
-      at(z2, () => {
+      encounter("zone3", z2, () => {
         this.showBanner("ZONE 3 — GLASS PRIVATIZATION DOME", "Confront the Grand Reformist!", 2.6, "#f43f5e");
         this.triggerRadio("s4_dome", 3.8);
       });
       addAct3Waves(z2);
-      at(274.0, () => {
+      encounter("boss", 274.0, () => {
         this.emitEvent("cutscene", { sceneId: "s4_boss_intro" });
         this._spawnGrandReformist(1);
       });
@@ -733,9 +811,7 @@ export class GameEngine {
 
     const s = this.stage;
     const [z0, z1, z2] = s.zoneTimes;
-    const mid1T = this.stageIndex === 1 ? 72 : this.stageIndex === 2 ? 76 : this.stageIndex === 3 ? 82 : 86;
-    const mid2T = this.stageIndex === 1 ? 155 : this.stageIndex === 2 ? 162 : this.stageIndex === 3 ? 172 : 178;
-    const bossT = this.stageIndex === 1 ? 242 : this.stageIndex === 2 ? 252 : this.stageIndex === 3 ? 265 : 274;
+    const cue = id => this.timeline.find(ev => ev.section === id).t;
 
     const jumpTime = (t, zb, minPwr) => {
       this.stageTime = t;
@@ -753,13 +829,13 @@ export class GameEngine {
       this.player.power = this.stageIndex === 1 ? 1 : Math.min(4, this.stageIndex);
       this.spawnCursor = 0;
     } else if (sectionId === "mid1") {
-      jumpTime(mid1T - 0.1, 0.35, Math.min(4, this.stageIndex + 1));
+      jumpTime(cue("mid1") - 0.1, 0.35, Math.min(4, this.stageIndex + 1));
     } else if (sectionId === "act2" || sectionId === "wave2") {
       this.mid1Defeated = true;
       jumpTime(z1, 1.0, Math.min(4, this.stageIndex + 1));
     } else if (sectionId === "mid2" || sectionId === "midboss") {
       this.mid1Defeated = true;
-      jumpTime(mid2T - 0.1, 1.0, Math.min(4, this.stageIndex + 2));
+      jumpTime(cue("mid2") - 0.1, 1.0, Math.min(4, this.stageIndex + 2));
     } else if (sectionId === "act3" || sectionId === "wave3") {
       this.mid1Defeated = true;
       this.mid2Defeated = true;
@@ -767,7 +843,7 @@ export class GameEngine {
     } else if (sectionId === "boss" || sectionId === "boss_p2" || sectionId === "boss_p3" || sectionId === "boss_p4") {
       this.mid1Defeated = true;
       this.mid2Defeated = true;
-      this.stageTime = bossT + 1;
+      this.stageTime = cue("boss") + 1;
       this.zoneBlend = 2.0;
       this.zoneIndex = 2;
       this.player.power = 4;
@@ -1560,6 +1636,7 @@ export class GameEngine {
     while (this.spawnCursor < this.timeline.length && this.stageTime >= this.timeline[this.spawnCursor].t) {
       const ev = this.timeline[this.spawnCursor];
       this.spawnCursor++;
+      if (ev.section) this.emitEvent("checkpoint", { section: ev.section });
       ev.fn();
     }
 

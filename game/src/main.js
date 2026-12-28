@@ -8,7 +8,7 @@
  */
 
 import { DIFFICULTIES, DIFFICULTY_ORDER, FIXED_DT, LEADERS, STAGES } from "./constants.js";
-import { GameEngine, branchAllowed } from "./engine.js";
+import { GameEngine, branchAllowed, validCheckpoint } from "./engine.js";
 import { ALL_BATTLE_SONGS, ArcadeAudio, SONG_TITLES, isBossOnlySong } from "./audio.js";
 import { GamepadManager } from "./gamepad.js";
 import { TouchController, isTouchCapable } from "./touch.js";
@@ -122,6 +122,42 @@ export function bootGame() {
   let pauseCursor = 0;
   let branchCursor = 0; // 0 = revolution, 1 = counter-revolution
   let homeCursor = 0;   // Home Menu controller focus index
+  let campaignActive = false;
+  const saveKey = "du_campaign_v1";
+  const continueButton = document.getElementById("btn-home-continue");
+  const homeButtons = ["btn-home-continue", "btn-home-newgame", "btn-home-ngplus", "btn-home-difficulty",
+    "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"].map(id => document.getElementById(id));
+
+  function readCampaign() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(saveKey));
+      return validCheckpoint(saved, ngPlusUnlocked) ? saved : null;
+    } catch { return null; }
+  }
+
+  const canSaveCampaign = () => campaignActive && !tutorial.active && !autoBot && !engine.godMode;
+  function saveCampaign(section) {
+    if (!canSaveCampaign()) return;
+    const saved = engine.checkpoint(section);
+    if (!validCheckpoint(saved, ngPlusUnlocked)) return;
+    try { localStorage.setItem(saveKey, JSON.stringify(saved)); } catch { /* full or blocked */ }
+  }
+
+  function refreshContinue() {
+    const s = readCampaign();
+    continueButton.hidden = !s;
+    const fresh = document.getElementById("btn-home-newgame");
+    fresh.classList.toggle("home-cta", !s);
+    fresh.classList.toggle("home-row", !!s);
+    if (s) {
+      const sections = { intro: "Intro", start: "Zone 1", mid1: "Mid-boss 1", zone2: "Zone 2", mid2: "Mid-boss 2", zone3: "Zone 3", boss: "Boss" };
+      const stage = s.stage + (s.branch ? (s.branch === "counter" ? "B" : "A") : "");
+      document.getElementById("continue-at").textContent =
+        `${s.ngPlus ? "NG+ · " : ""}Stage ${stage} · ${sections[s.section]}\n${LEADERS[s.leaderId].name} · ${DIFFICULTIES[s.difficulty].label}`;
+    }
+    homeCursor = 0;
+    syncHomeHighlight();
+  }
 
   const unlockedLeaders = () => (ngPlusUnlocked ? ALL_LEADERS : BASE_LEADERS);
 
@@ -187,13 +223,11 @@ export function bootGame() {
   }
 
   function getHomeButtons() {
-    const ids = ["btn-home-newgame", "btn-home-ngplus", "btn-home-difficulty", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"];
-    return ids.map((id) => document.getElementById(id)).filter((el) => el && !(el.id === "btn-home-ngplus" && !ngPlusUnlocked));
+    return homeButtons.filter(el => el && !el.hidden && !(el.id === "btn-home-ngplus" && !ngPlusUnlocked));
   }
 
   function syncHomeHighlight() {
-    const allIds = ["btn-home-newgame", "btn-home-ngplus", "btn-home-difficulty", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"];
-    allIds.forEach((id) => document.getElementById(id)?.classList.remove("focused"));
+    homeButtons.forEach(el => el?.classList.remove("focused"));
     const btns = getHomeButtons();
     if (!btns.length) return;
     homeCursor = ((homeCursor % btns.length) + btns.length) % btns.length;
@@ -258,6 +292,7 @@ export function bootGame() {
   }
 
   function startTutorialMode() {
+    campaignActive = false;
     audio.unlock();
     clearAllHeldInputs();
     paused = false;
@@ -297,6 +332,7 @@ export function bootGame() {
   }
 
   function returnToHomeMenu() {
+    campaignActive = false;
     clearAllHeldInputs();
     if (tutorial.active) tutorial.stop();
     tutorialPanel?.classList.add("hidden");
@@ -312,7 +348,7 @@ export function bootGame() {
     startOverlay?.classList.remove("hidden");
     engine.reset(selectedLeader, 1917, 1, null, false);
     syncButtons();
-    syncHomeHighlight();
+    refreshContinue();
     audio.setTrack("title");
   }
 
@@ -380,6 +416,7 @@ export function bootGame() {
     // Both Revolution AND Counter-Revolution launch a full playable Stage 4 campaign!
     // Counter-Revolution Stage 4B fights against the Revolutionaries (Lenin/Marx, Mao/Rosa & The Revolution Robot)!
     engine.setNgPlusBranch(branchId === "counter" ? "counter" : "revolution");
+    saveCampaign("start");
     updateMusicTrack();
     syncButtons();
   }
@@ -575,6 +612,7 @@ export function bootGame() {
     engine.reset(engine.leaderId, 1917, stageIdx, null, engine.ngPlus);
     if (stageIdx === 4) engine.setNgPlusBranch(branch);
     selectedStage = stageIdx;
+    saveCampaign("start");
     updateMusicTrack();
     syncButtons();
   }
@@ -763,14 +801,23 @@ export function bootGame() {
       .catch(() => {});
   }
 
-  function launchGame(forceNgPlus = ngPlusMode) {
+  function launchGame(saved = null) {
     audio.unlock();
     enterPhoneFullscreen();
-    const isNg = Boolean(forceNgPlus && ngPlusUnlocked);
-    ngPlusMode = isNg;
-    selectedStage = 1;
-    engine.ngPlusBranch = "revolution";
-    engine.reset(selectedLeader, 1917, 1, null, isNg, selectedDifficulty);
+    clearAllHeldInputs();
+    if (saved) {
+      if (!engine.restoreCheckpoint(saved, ngPlusUnlocked)) { refreshContinue(); return; }
+      selectedLeader = engine.leaderId;
+      selectedDifficulty = engine.difficulty;
+      ngPlusMode = engine.ngPlus;
+    } else {
+      ngPlusMode = Boolean(ngPlusMode && ngPlusUnlocked);
+      engine.ngPlusBranch = "revolution";
+      engine.reset(selectedLeader, 1917, 1, null, ngPlusMode, selectedDifficulty);
+    }
+    selectedStage = engine.stageIndex;
+    campaignActive = true;
+    if (!saved) saveCampaign("start");
     audio.preloadBatch({ voiceIds: allHeroLines(selectedLeader).map((l) => l.voiceId) });
     started = true;
     paused = false;
@@ -781,6 +828,11 @@ export function bootGame() {
     branchOverlay?.classList.add("hidden");
     pauseOverlay?.classList.add("hidden");
     syncButtons();
+    if (saved) {
+      if (saved.section === "intro") playStageIntro();
+      else updateMusicTrack();
+      return;
+    }
     startCutscene("intro_story", () => {
       startCutscene("s1_launch", () => audio.setTrack("stage1"));
     });
@@ -794,14 +846,18 @@ export function bootGame() {
       engine.showBanner(`PRELOADING STAGE 0${nextStageIdx}...`, "Buffering full level into memory for smooth play!", 10, "#38f2ff");
       try { await stagePreloadPromises[nextStageIdx]; } catch {}
     }
-    if (!engine.advanceToNextStage()) return;
+    if (!started || engine.mode !== "stage_clear" || engine.stageIndex + 1 !== nextStageIdx || !engine.advanceToNextStage()) return;
     selectedStage = engine.stageIndex;
     syncButtons();
+    playStageIntro();
+  }
+
+  function playStageIntro() {
     const nextIntro = engine.stage.introScene;
     if (engine.stageIndex === 4 && engine.ngPlus) {
       startCutscene("s4_intro", () => openBranchChoice());
     } else if (nextIntro) {
-      startCutscene(nextIntro, () => updateMusicTrack());
+      startCutscene(nextIntro, () => { saveCampaign("start"); updateMusicTrack(); });
     } else {
       updateMusicTrack();
     }
@@ -885,7 +941,12 @@ export function bootGame() {
     if (!events.length) return;
     audio.playEvents(events);
     for (const ev of events) {
-      if (ev.type === "transform") {
+      if (ev.type === "checkpoint") {
+        saveCampaign(ev.section);
+      } else if (ev.type === "victory" && engine.mode === "campaign_clear" && canSaveCampaign()) {
+        try { localStorage.removeItem(saveKey); } catch { /* storage disabled */ }
+        campaignActive = false;
+      } else if (ev.type === "transform") {
         gamepad.rumble(0.28, 0.55, 130);
         const canCutOldTransform = /^(transform|plane)$/.test(engine.radioComm?.kind || "");
         heroSay(ev.toRobot ? "transform" : "plane", ev.leader, { interrupt: canCutOldTransform });
@@ -944,6 +1005,7 @@ export function bootGame() {
         }
         if (rc?.voiceId) audio.playVoice(rc.voiceId, { interrupt: true });
       } else if (ev.type === "stage_clear") {
+        saveCampaign("intro");
         audio.playEvents([{ type: "victory" }]);
         if (storyEnabled && ev.victoryScene) {
           startCutscene(ev.victoryScene, () => transitionToNextStage());
@@ -1206,8 +1268,7 @@ export function bootGame() {
   });
 
   // Wire Home Menu / Hangar / NG+ Branch / Modal / Pause / Drawer UI buttons
-  ["btn-home-newgame", "btn-home-ngplus", "btn-home-difficulty", "btn-home-tutorial", "btn-title-controls", "btn-home-songs", "btn-home-bgset"].forEach((id) => {
-    const el = document.getElementById(id);
+  homeButtons.forEach(el => {
     el?.addEventListener("mouseenter", () => {
       const idx = getHomeButtons().indexOf(el);
       if (idx >= 0) {
@@ -1239,6 +1300,14 @@ export function bootGame() {
     tutorialPanel?.classList.add("hidden");
     started = false;
     openHangar(false);
+  });
+  continueButton.addEventListener("click", () => {
+    const saved = readCampaign();
+    if (saved) launchGame(saved);
+    else refreshContinue();
+  });
+  window.addEventListener("storage", e => {
+    if (!started && (!e.key || e.key === saveKey)) refreshContinue();
   });
   document.getElementById("btn-home-newgame")?.addEventListener("click", () => {
     audio.unlock();
@@ -1332,6 +1401,7 @@ export function bootGame() {
   });
 
   function enterLiveBattleForTest({ keepCutscene = false } = {}) {
+    campaignActive = false;
     clearAllHeldInputs();
     if (tutorial.active) tutorial.stop();
     tutorialPanel?.classList.add("hidden");
@@ -1499,6 +1569,7 @@ export function bootGame() {
 
   document.querySelectorAll("[data-swap-leader]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      campaignActive = false;
       audio.unlock();
       engine.setLeader(btn.dataset.swapLeader);
       selectedLeader = btn.dataset.swapLeader;
@@ -1508,18 +1579,21 @@ export function bootGame() {
 
   document.querySelectorAll("[data-set-pwr]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      campaignActive = false;
       engine.setPowerLevel(Number(btn.dataset.setPwr));
       syncButtons();
     });
   });
 
   document.getElementById("btn-unlock-ngplus")?.addEventListener("click", () => {
+    campaignActive = false;
     audio.unlock();
     unlockNgPlus();
     engine.ngPlus = true;
     engine.showBanner("NEW GAME+ UNLOCKED!", "Rosa Luxemburg, Albert Camus & Chapter 4 unlocked!", 2.2, "#fb7185");
   });
   document.getElementById("btn-test-branch")?.addEventListener("click", () => {
+    campaignActive = false;
     audio.unlock();
     unlockNgPlus();
     started = true;
@@ -1870,7 +1944,7 @@ export function bootGame() {
     if (titleHint) {
       titleHint.textContent = padState.connected
         ? `🎮 ${padState.label} ready · D-Pad / Stick to select · [A] to confirm`
-        : "Gamepad & Keyboard ready · Press [Enter] or click New Game";
+        : "↑ ↓ to choose · Enter to confirm";
     }
     const ctrlSub = document.getElementById("controls-sub");
     if (ctrlSub) {
@@ -2518,7 +2592,7 @@ export function bootGame() {
   });
 
   syncButtons();
-  syncHomeHighlight();
+  refreshContinue();
   audio.setTrack("title");
   syncTitleMusicPill();
   startFullCampaignPreload();
@@ -2540,6 +2614,7 @@ export function bootGame() {
     openBranchChoice,
     chooseNgPlusBranch,
     startGame(leaderId = "marx", stageIdx = 1, asNgPlus = stageIdx === 4) {
+      campaignActive = false;
       clearAllHeldInputs();
       activeCutscene = null;
       audio.stopVoice();
