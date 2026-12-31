@@ -223,9 +223,9 @@ export const TUTORIAL_STEPS = [
   },
   {
     id: "parry",
-    title: "PARRY Golden Boss Attacks!",
+    title: "PARRY Boss Attacks!",
     padKeys: ["B"],
-    caption: (kb) => `Gleaming PARRY shots and boss specials can be dodged, or thrown back: press Iron Curtain B (${kb.table.shield}) just before they hit. The tighter the timing, the bigger the PERFECT counter!`,
+    caption: (kb) => `Red spikes cost a life. Dodge PARRY shots and boss specials, or throw them back: press Iron Curtain B (${kb.table.shield}) just before they hit. The tighter the timing, the bigger the PERFECT counter!`,
     setup: (engine) => {
       clearArena(engine, { x: 250, y: 360 });
       spawnPracticeDrone(engine, 980, 360, 2600);

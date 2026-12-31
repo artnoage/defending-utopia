@@ -269,15 +269,11 @@ export function drawHazards(ctx, A, state) {
       ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(h.x, h.y, 50, 0, Math.PI * 2); ctx.stroke();
     }
-    if (h.parryable) { // gold ring = can be parried, same language as the parry shots
-      const pr = h.r * 1.5 + Math.sin(state.tick * 0.4) * 3;
-      const gl = ctx.createRadialGradient(h.x, h.y, h.r * 0.5, h.x, h.y, pr);
-      gl.addColorStop(0, "rgba(253, 224, 71, 0.5)");
-      gl.addColorStop(1, "rgba(253, 224, 71, 0)");
-      ctx.fillStyle = gl;
-      ctx.beginPath(); ctx.arc(h.x, h.y, pr, 0, Math.PI * 2); ctx.fill();
-    }
     ctx.translate(h.x, h.y);
+    if (!(h.kind === "suck" && h.x < 0)) { // red spikes = it hurts; the pulse = it can be parried
+      const pulse = h.parryable ? 1 + Math.sin(state.tick * 0.4) * 0.06 : 1;
+      drawDangerEdge(ctx, h.r * 1.6 * pulse, h.gold ? SPIKES_GOLD : SPIKES_BOSS, state.tick * 0.02);
+    }
     ctx.rotate(h.rot || 0);
     if (h.kind === "suck" && h.x < 0) { ctx.restore(); continue; }
     if (h.kind === "chain" && !h.gold) ctx.globalAlpha = 0.9;
@@ -287,6 +283,52 @@ export function drawHazards(ctx, A, state) {
   }
   // Vouchers come from behind: warn at the left edge
   for (const h of state.hazards) if (h.kind === "suck" && h.x < 0) warnText(ctx, "▶ RETURN IT!", 74, h.y + 5, "#fda4af");
+}
+
+const SPIKES_BOSS = { spikes: 14, inner: 0.82, line: 0.05, disc: 0.7 };
+const SPIKES_GOLD = { ...SPIKES_BOSS, line: 0.12, rim: "#ffe066" }; // the golden block is the one to hit back
+const dangerSprites = new Map();
+/**
+ * The red, spiky edge under everything that costs a life. Pick-ups have a round, glowing ring instead,
+ * so a player can tell them apart at a glance. Call it with the shot's centre at 0,0.
+ * Each kind is drawn once on its own small canvas, because there can be hundreds of shots.
+ */
+export function drawDangerEdge(ctx, r, style, turn = 0) {
+  let img = dangerSprites.get(style);
+  if (!img) dangerSprites.set(style, (img = dangerSprite(style)));
+  const size = r * 2 * DANGER_PAD;
+  ctx.rotate(turn);
+  ctx.drawImage(img, -size / 2, -size / 2, size, size);
+  ctx.rotate(-turn);
+}
+
+const DANGER_PAD = 1.15; // room for the rim outside the spikes
+function dangerSprite({ spikes, inner, line = 0, disc = 0, rim = "#1c1430" }) { // line: the rim's width as a share of the radius
+  const R = line || disc ? 128 : 48, c = document.createElement("canvas");
+  c.width = c.height = Math.ceil(R * 2 * DANGER_PAD);
+  const x = c.getContext("2d");
+  x.translate(c.width / 2, c.height / 2);
+  x.beginPath();
+  for (let i = 0; i < spikes * 2; i++) {
+    const a = (i * Math.PI) / spikes, k = R * (i % 2 ? inner : 1);
+    x.lineTo(Math.cos(a) * k, Math.sin(a) * k);
+  }
+  x.closePath();
+  x.fillStyle = "#ff2b3d";
+  x.fill();
+  if (line) {
+    x.strokeStyle = rim;
+    x.lineWidth = R * line;
+    x.lineJoin = "round";
+    x.stroke();
+  }
+  if (disc) { // a dark middle, so red pictures stand out
+    x.fillStyle = "#2b1233";
+    x.beginPath();
+    x.arc(0, 0, R * disc, 0, Math.PI * 2);
+    x.fill();
+  }
+  return c;
 }
 
 /** Themed picture inside a parry shot. */

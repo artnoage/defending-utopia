@@ -15,6 +15,7 @@ import {
   drawBlasts,
   drawHazards,
   drawParryGauge,
+  drawDangerEdge,
   drawParryShotArt,
   drawSpecialWarnings,
   drawStageBackdrop,
@@ -26,10 +27,10 @@ import { enemySetKey } from "./specials.js";
 import { getRadioComm } from "./story.js";
 
 const BULLET_PALETTE = {
-  lime:    { outer: "rgba(75, 227, 196, 0.34)", mid: "#4be3c4", core: "#f6fffb", ink: "#1c1430" },
-  gold:    { outer: "rgba(255, 212, 71, 0.36)", mid: "#ffd447", core: "#fffdf0", ink: "#1c1430" },
-  magenta: { outer: "rgba(255, 90, 128, 0.38)", mid: "#ff5a82", core: "#fff2f6", ink: "#1c1430" },
-  cyan:    { outer: "rgba(86, 220, 255, 0.36)", mid: "#56dcff", core: "#f4fdff", ink: "#1c1430" },
+  lime:    { mid: "#4be3c4", core: "#f6fffb", ink: "#1c1430" },
+  gold:    { mid: "#ffd447", core: "#fffdf0", ink: "#1c1430" },
+  magenta: { mid: "#ff5a82", core: "#fff2f6", ink: "#1c1430" },
+  cyan:    { mid: "#56dcff", core: "#f4fdff", ink: "#1c1430" },
 };
 
 const ORBITALS = {
@@ -50,14 +51,18 @@ const ORBITALS = {
 
 const HAND_LEFT_FRAMES = [0, 1, 2, 3, 4, 3, 7];
 
-// Orbitals look: flat cel shots (base, one hard shade, a flat translucent halo for readability)
+// Orbitals look: flat cel shots (base, one hard shade, a red spiky edge)
 const CEL_INK = "#1c1430";
 const CEL_CREAM = "#fff3dc";
+const DANGER = "#ff2b3d"; // the edge of everything that costs a life, see drawDangerEdge
+const SPIKES_ROUND = { spikes: 10, inner: 0.74 };
+const SPIKES_DIAMOND = { spikes: 8, inner: 0.7 };
+const SPIKES_PARRY = { spikes: 12, inner: 0.74, line: 0.08, disc: 0.63 };
 const CEL_SHOT = {
-  lime: { base: "#6fe39a", shade: "#2f9e6e", halo: "rgba(111, 227, 154, 0.22)" },
-  gold: { base: "#ffcc55", shade: "#d98a2b", halo: "rgba(255, 204, 85, 0.24)" },
-  magenta: { base: "#ff6fae", shade: "#c2367a", halo: "rgba(255, 111, 174, 0.24)" },
-  cyan: { base: "#6fdcff", shade: "#2f8fc4", halo: "rgba(111, 220, 255, 0.22)" },
+  lime: { base: "#6fe39a", shade: "#2f9e6e" },
+  gold: { base: "#ffcc55", shade: "#d98a2b" },
+  magenta: { base: "#ff6fae", shade: "#c2367a" },
+  cyan: { base: "#6fdcff", shade: "#2f8fc4" },
 };
 
 /** Art look: "orbitals" (80s anime cels, assets/orbitals/) or "classic". ?look=classic sets it and is remembered. */
@@ -2206,12 +2211,12 @@ export class GameRenderer {
     ctx.lineWidth = 2.4;
     if (b.shape === "needle") {
       ctx.rotate(Math.atan2(b.vy, b.vx));
-      ctx.fillStyle = c.halo;
-      ctx.beginPath(); ctx.ellipse(-r * 0.3, 0, r * 2.6, r * 1.25, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = c.base;
       ctx.beginPath();
       ctx.moveTo(r * 2.2, 0); ctx.lineTo(-r * 1.6, -r * 0.95); ctx.lineTo(-r * 0.9, 0); ctx.lineTo(-r * 1.6, r * 0.95);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.closePath();
+      ctx.lineJoin = "miter"; ctx.strokeStyle = DANGER; ctx.lineWidth = 6; ctx.stroke(); // the red edge
+      ctx.lineJoin = "round"; ctx.strokeStyle = CEL_INK; ctx.lineWidth = 1.8;
+      ctx.fillStyle = c.base; ctx.fill(); ctx.stroke();
       ctx.fillStyle = c.shade;
       ctx.beginPath(); ctx.moveTo(r * 2.0, r * 0.08); ctx.lineTo(-r * 1.45, r * 0.85); ctx.lineTo(-r * 0.9, r * 0.08); ctx.closePath(); ctx.fill();
       ctx.fillStyle = CEL_CREAM;
@@ -2219,8 +2224,6 @@ export class GameRenderer {
     } else if (b.shape === "diamond") {
       ctx.rotate(b.age * 5);
       const d = r * 1.4;
-      ctx.fillStyle = c.halo;
-      ctx.beginPath(); ctx.arc(0, 0, r * 1.95, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = c.base;
       ctx.beginPath(); ctx.moveTo(0, -d); ctx.lineTo(d, 0); ctx.lineTo(0, d); ctx.lineTo(-d, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = c.shade;
@@ -2231,8 +2234,7 @@ export class GameRenderer {
       ctx.beginPath(); ctx.moveTo(0, -d * 0.62); ctx.lineTo(d * 0.3, -d * 0.2); ctx.lineTo(-d * 0.3, -d * 0.2); ctx.closePath(); ctx.fill();
     } else if (b.shape === "coin") {
       const spinW = Math.max(0.38, Math.abs(Math.cos(b.age * 8 + b.x * 0.02)));
-      ctx.fillStyle = CEL_SHOT.gold.halo;
-      ctx.beginPath(); ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = CEL_INK; ctx.lineWidth = 2;
       ctx.scale(spinW, 1);
       ctx.fillStyle = "#f2b53c";
       ctx.beginPath(); ctx.arc(0, 0, r * 1.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -2243,8 +2245,6 @@ export class GameRenderer {
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("$", 0, 0.5);
     } else {
-      ctx.fillStyle = c.halo;
-      ctx.beginPath(); ctx.arc(0, 0, r * 1.95, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = c.base;
       ctx.beginPath(); ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = c.shade;
@@ -2316,31 +2316,23 @@ export class GameRenderer {
   _drawEnemyBullets(ctx, state) {
     const cel = this.look === "orbitals";
     const celTick = Math.floor(state.tick / 5);
+    // First the red spikes of every plain shot in one go, so no edge covers a neighbour. Needles and PARRY shots draw their own.
+    for (const b of state.enemyBullets) {
+      if (b.parryable || b.shape === "needle") continue;
+      ctx.translate(b.x, b.y);
+      if (b.shape === "diamond") drawDangerEdge(ctx, b.r * 2.1, SPIKES_DIAMOND, b.age * 5);
+      else drawDangerEdge(ctx, b.r * 2.05, SPIKES_ROUND, b.age * 2);
+      ctx.translate(-b.x, -b.y);
+    }
     for (const b of state.enemyBullets) {
       if (cel && !b.parryable) { this._drawCelShot(ctx, b); continue; }
       const pal = BULLET_PALETTE[b.color] || BULLET_PALETTE.lime;
       if (b.parryable) {
-        // 1980s OVA Gold-and-Mint Hand-Inked PARRYABLE Star Orb!
-        const pulse = 0.92 + 0.14 * Math.sin(celTick * 1.6);
+        // Hand-inked PARRY shot: red spikes because it costs a life. Pick-ups have the round, glowing rings.
+        const pulse = 0.96 + 0.08 * Math.sin(celTick * 1.6);
         ctx.save();
         ctx.translate(b.x, b.y);
-        // Outer cel ring glow
-        ctx.fillStyle = "rgba(255, 224, 102, 0.32)";
-        ctx.beginPath(); ctx.arc(0, 0, b.r * 2.1 * pulse, 0, Math.PI * 2); ctx.fill();
-
-        // Stepped 12fps rotating cel gold parry ring with deep-plum backing
-        ctx.save();
-        ctx.rotate(celTick * 0.55);
-        const dr = b.r * 1.55;
-        ctx.strokeStyle = ORBITALS.ink;
-        ctx.lineWidth = 5.5;
-        ctx.setLineDash([b.r * 1.0, b.r * 0.6]);
-        ctx.beginPath(); ctx.arc(0, 0, dr, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = ORBITALS.butter;
-        ctx.lineWidth = 2.8;
-        ctx.beginPath(); ctx.arc(0, 0, dr, 0, Math.PI * 2); ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.restore();
+        drawDangerEdge(ctx, b.r * 2.15 * pulse, SPIKES_PARRY, celTick * 0.13);
 
         // Hand-inked core orb + 4-point optical lens glint
         ctx.fillStyle = ORBITALS.creamHi;
@@ -2351,22 +2343,21 @@ export class GameRenderer {
         ctx.translate(-b.x, -b.y);
         drawParryShotArt(ctx, this.assets, b, state);
         ctx.translate(b.x, b.y);
-        // Chunky cream-and-plum PARRY stamp
+        // Chunky cream-and-red PARRY stamp
         ctx.font = "900 10px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = ORBITALS.ink;
-        ctx.strokeText("PARRY", 0, -b.r - 16);
-        ctx.fillStyle = ORBITALS.butter;
-        ctx.fillText("PARRY", 0, -b.r - 16);
+        ctx.lineWidth = 4;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#a3101f";
+        ctx.strokeText("PARRY", 0, -b.r - 23);
+        ctx.fillStyle = ORBITALS.creamHi;
+        ctx.fillText("PARRY", 0, -b.r - 23);
         ctx.restore();
       } else if (b.shape === "coin") {
         // Stepped spinning 1980s cel bullion coin with deep-plum ink contour!
         const spinW = Math.max(0.40, Math.abs(Math.cos(Math.floor(b.age * 12) * 0.65 + b.x * 0.02)));
         ctx.save();
         ctx.translate(b.x, b.y);
-        ctx.fillStyle = pal.outer;
-        ctx.beginPath(); ctx.arc(0, 0, b.r * 1.65, 0, Math.PI * 2); ctx.fill();
         ctx.scale(spinW, 1);
         ctx.fillStyle = ORBITALS.amber;
         ctx.strokeStyle = ORBITALS.ink;
@@ -2388,18 +2379,15 @@ export class GameRenderer {
         ctx.save();
         ctx.translate(b.x, b.y);
         ctx.rotate(ang);
-        ctx.fillStyle = pal.outer;
-        ctx.beginPath(); ctx.ellipse(0, 0, b.r * 2.15, b.r * 1.05, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = pal.mid;
-        ctx.strokeStyle = pal.ink || ORBITALS.ink;
-        ctx.lineWidth = 2.2;
-        ctx.lineJoin = "round";
         ctx.beginPath();
         ctx.moveTo(b.r * 2.15, 0);
         ctx.lineTo(-b.r * 1.55, -b.r * 0.90);
         ctx.lineTo(-b.r * 0.85, 0);
         ctx.lineTo(-b.r * 1.55, b.r * 0.90);
         ctx.closePath();
+        ctx.lineJoin = "miter"; ctx.strokeStyle = DANGER; ctx.lineWidth = 6; ctx.stroke(); // the red edge
+        ctx.lineJoin = "round"; ctx.strokeStyle = pal.ink || ORBITALS.ink; ctx.lineWidth = 1.8;
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = pal.core;
@@ -2410,8 +2398,6 @@ export class GameRenderer {
         ctx.save();
         ctx.translate(b.x, b.y);
         ctx.rotate(Math.floor(b.age * 12) * 0.42);
-        ctx.fillStyle = pal.outer;
-        ctx.beginPath(); ctx.arc(0, 0, b.r * 1.65, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = pal.mid;
         ctx.strokeStyle = pal.ink || ORBITALS.ink;
         ctx.lineWidth = 2.2;
@@ -2427,8 +2413,6 @@ export class GameRenderer {
         ctx.restore();
       } else {
         // Classic 1980s anime cel energy orb: soft halation halo + deep-plum 2.2px ink contour + flat cel body + off-center cream highlight!
-        ctx.fillStyle = pal.outer;
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 1.72, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = pal.mid;
         ctx.strokeStyle = pal.ink || ORBITALS.ink;
         ctx.lineWidth = 2.2;
